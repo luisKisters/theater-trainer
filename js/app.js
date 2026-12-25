@@ -13,9 +13,9 @@ const DYNAMIC_VIEWS = new Set(['library', 'rehearse', 'settings']);
 
 const PENDING_SETUP_KEY = 'tt_pending_setup';
 const MODE_LABELS = {
-  full: 'Full script',
-  first_line: 'Start near my first line',
-  cues: 'Skip ahead to my next cue',
+  full: 'From the start',
+  first_line: 'Start just before my first line',
+  cues: 'Only my lines: skip ahead to each cue',
 };
 const CUE_LINE_COUNTS = [1, 2, 3, 4, 5];
 
@@ -122,9 +122,10 @@ function showSetup(el, scriptId) {
       <fieldset class="form-group choice-group" id="setup-roles">
         <legend class="form-label">Your role</legend>
         ${script.characters.map(c => radio('role', c.id, c.name, c.id === setup.selectedRole)).join('')}
+        ${script.scenes?.length ? '<p class="form-note">Roles with no lines in the scene are grayed out.</p>' : ''}
       </fieldset>
       <fieldset class="form-group choice-group">
-        <legend class="form-label">Where to start</legend>
+        <legend class="form-label">What to rehearse</legend>
         ${Object.entries(MODE_LABELS).map(([mode, label]) => radio('mode', mode, label, mode === setup.rehearsalMode)).join('')}
       </fieldset>
       <div id="setup-skip-options">
@@ -136,7 +137,7 @@ function showSetup(el, scriptId) {
         </div>
         <label class="choice form-group">
           <input type="checkbox" id="setup-summarize"${setup.summarizeSkipped ? ' checked' : ''} />
-          <span>Summarize skipped sections</span>
+          <span>Show a note where lines are skipped</span>
         </label>
       </div>
       <div class="dialog-actions">

@@ -16,10 +16,10 @@ backends) cannot cover these paths — they must be verified here.
 
 ## 1. API key setup
 
-1. Open the app and navigate to **Settings** (gear icon, bottom nav).
+1. Open the app and select the **Settings** tab.
 2. Paste your Gemini API key into the "API Key" field.
-3. Verify the "(stored only in this browser)" note is visible below the field.
-4. Click **Save**. Confirm "Saved" status feedback appears.
+3. Verify the "Stored only in this browser." note is visible below the field.
+4. Click **Save Settings**. Confirm the "Settings saved" message appears.
 5. Reload the page. Re-open Settings and confirm the key is still present.
 
 Expected: key persists across reloads via localStorage; never sent to any server.
@@ -28,7 +28,7 @@ Expected: key persists across reloads via localStorage; never sent to any server
 
 ## 2. Script ingestion — paste text
 
-1. Navigate to **Add** (+ icon).
+1. Select the **Add Script** tab.
 2. Paste a short scene (2–3 characters, 10–15 lines). Example:
 
    ```
@@ -39,16 +39,18 @@ Expected: key persists across reloads via localStorage; never sent to any server
 
 3. Click **Process Script**.
 4. Confirm a spinner or "Processing…" state appears.
-5. Confirm the script title and character list appear in the result.
-6. Confirm the script lands in the **Library** (book icon).
+5. Confirm the "Script added!" message appears.
+6. Confirm the app opens the **Library** tab and the setup dialog lists the
+   characters.
 
-Expected: script appears in Library with correct title, character count, and line count.
+Expected: the script appears in the Library with the correct title, author and line
+count.
 
 ---
 
 ## 3. Script ingestion — PDF upload
 
-1. Navigate to **Add**.
+1. Select the **Add Script** tab.
 2. Click the file upload area and select a PDF (a short play excerpt or any text PDF).
 3. Click **Process Script**.
 4. Confirm the script is extracted and saved to Library.
@@ -58,15 +60,33 @@ lines are extracted correctly.
 
 ---
 
-## 4. Role picker and Rehearse entry
+## 4. Rehearsal setup and Rehearse entry
 
-1. In Library, tap/click a saved script.
-2. Confirm a **role picker dialog** appears listing all characters.
-3. Select a role that is NOT the first character (to confirm the AI takes the first line).
-4. Confirm the Rehearse view loads with the script displayed in teleprompter style.
+Use a short script with two clear scene headings, for example "Scene 1" and
+"Scene 2", and at least three characters.
 
-Expected: selected role is highlighted; non-user lines render in gray; user lines
-start hidden (dim dashes).
+1. Process the script. Confirm the **Set up your rehearsal** dialog opens.
+2. Confirm the **Scene** list shows the scenes and starts on **Whole script**. If
+   there is no Scene list, Gemini found no scenes: write this down as a result.
+3. Select a scene. Confirm a one-sentence summary appears under the list, and roles
+   with no lines in that scene are grayed out.
+4. Select a role that does NOT have the first line of the scene, so the AI speaks
+   first.
+5. Select **From the start** and click **Rehearse**. Confirm the Rehearse tab shows
+   the scene from its first line in teleprompter style.
+6. In the **Library** tab, confirm the card shows the role, the scene and
+   "From the start". Click **Open**. Confirm the dialog shows the saved choices.
+7. Select **Start just before my first line** and 2 cue lines. Click **Rehearse**.
+   Confirm the rehearsal starts 2 lines before your first line, and a note such as
+   "Skipped 3 lines from Newton, Möbius" stands where lines are left out.
+8. Open the script again. Select **Only my lines: skip ahead to each cue** and
+   1 cue line. Confirm only your lines and the line before each of them are shown,
+   with a note at each gap.
+9. Clear **Show a note where lines are skipped**. Confirm the notes are gone.
+10. Click **Cancel** in the dialog. Confirm nothing changes.
+
+Expected: your lines start hidden (one blank per word); other lines render in gray.
+The choices stay saved for each script after a reload.
 
 ---
 
@@ -188,7 +208,8 @@ open. Never write the API key into files, logs or messages.
 2. In **Settings**, paste the key and click **Save Settings**.
 3. In **Add Script**, paste the German script fixture from the plan and click
    **Process Script**.
-4. Select the role **Einstein** and click **Start**.
+4. In the setup dialog, select the role **Einstein** and click **Rehearse**. Then
+   click **Start**.
 5. Confirm the partner speaks first if the first line belongs to another role.
 6. On an Einstein line, speak only part of the line. Wait more than 6 seconds.
    Confirm the partner stays silent.
@@ -246,7 +267,9 @@ Expected: manifest is valid, service worker caches the app shell, standalone mod
 | Settings persist (key, turn mode, delay, pause tolerance) | Playwright | Sections 1, 8 above |
 | Rehearse blocked without key | Playwright | — |
 | Script ingestion (MockProcessor) | Playwright | Sections 2–3 above |
-| Library → role picker → Rehearse | Playwright | Section 4 above |
+| Library → setup dialog (scene, role, mode, cue lines, notes) → Rehearse | Playwright | Section 4 above |
+| Rehearsal plan: scene lines, cue lines, skip notes | Unit tests | — |
+| Invalid scene positions dropped, script kept | Unit tests | — |
 | Teleprompter blanks, Heard line, Reveal from spoken progress | Playwright | Section 6 above |
 | Corrections: wrong, missed, nothing heard | Playwright | Sections 6, 8 above |
 | Early partner answer dropped, cue after the line ends | Playwright (mock) | Section 7 above |
@@ -260,5 +283,6 @@ Expected: manifest is valid, service worker caches the app shell, standalone mod
 | **Real microphone capture and transcription** | **NOT in CI** | **Sections 5–9a** |
 | **Partner stays silent during a real thinking pause** | **NOT in CI** | **Sections 7, 9a** |
 | **Real PDF ingestion** | **NOT in CI** | **Section 3** |
+| **Scene detection by real Gemini** | **NOT in CI** | **Section 4** |
 | **PWA install + offline shell** | **NOT in CI** | **Section 10** |
 | **Dropped-connection reconnect** | **NOT in CI** | **Section 11** |

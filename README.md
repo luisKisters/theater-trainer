@@ -42,6 +42,34 @@ API from your browser.
 
 ---
 
+## Setting up a rehearsal
+
+After a script is processed, and each time you press **Open** in the Library, the
+setup dialog opens. Choose:
+
+- **Scene.** This choice is shown only if the script has scenes. The default is
+  **Whole script**. Under the list you see a one-sentence summary of the scene.
+- **Your role.** A role that has no lines in the chosen scene is grayed out.
+- **What to rehearse:**
+  - **From the start**: every line, from the first line.
+  - **Start just before my first line**: the chosen number of cue lines before your
+    first line, then everything after it.
+  - **Only my lines: skip ahead to each cue**: only your lines, each with the chosen
+    number of cue lines before it. All other lines are left out.
+
+For the last two choices, also set the number of **cue lines** (1 to 5, default 2),
+and choose if a note shows where lines are skipped, for example
+"Skipped 3 lines from Newton, Möbius". The app makes these notes itself, without AI.
+
+The app saves your choices for each script and shows them on the Library card.
+
+When Gemini processes a script, it also finds the scenes if the text has clear scene
+or act headings. If the scene positions are wrong, the app keeps the script without
+scenes. Scripts that you added with an older version of the app have no scenes.
+Process such a script again to get them.
+
+---
+
 ## Turn taking
 
 Your line ends in only two ways:
@@ -161,6 +189,7 @@ js/
   match.js              LCS word-alignment (deterministic corrections)
   line-progress.js      Filler filter + "is the line complete?" check
   turn-engine.js        Who may speak: Done, auto-continue, partner cues
+  rehearsal-plan.js     Setup choices -> lines to rehearse, notes for skipped lines
   audio-dsp.js          Pure DSP: resample, base64 encode
   audio.js              MicCapture + PcmPlayer (AudioWorklet); MockAudioIO
   script-schema.js      Gemini response schema + validateScript()
