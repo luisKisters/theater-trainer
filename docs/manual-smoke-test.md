@@ -178,7 +178,9 @@ you must press **Done**.
     speaks that line again.
 
 Expected: Done always ends your line. Pause stops the microphone and the partner's
-audio; Start continues in the same session.
+audio; Start continues in the same session. After a Pause of more than about
+2 minutes, Gemini closes the session. Then the app says that the session is
+disconnected, and Start connects again on the same line.
 
 ---
 
@@ -221,7 +223,9 @@ open. Never write the API key into files, logs or messages.
 11. Click **Pause**. Confirm the microphone and the partner's audio stop.
 12. Reload the page. Confirm the UI is current (no stale service worker) and the
     browser console shows no errors.
-13. Write the result into [agent-progress.md](agent-progress.md), without the key.
+13. In the first real run, write down the order of the events from Gemini, and
+    whether the transcript pieces start with a space.
+14. Write the result into [agent-progress.md](agent-progress.md), without the key.
 
 ---
 

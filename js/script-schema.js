@@ -88,6 +88,8 @@ function validateScript(script) {
   if (typeof script.language !== 'string' || !script.language.trim()) return false;
   if (!Array.isArray(script.characters) || script.characters.length === 0) return false;
   if (!Array.isArray(script.lines) || script.lines.length === 0) return false;
+  const characterIds = new Set(script.characters.map(character => character?.id));
+  if (!script.lines.some(line => characterIds.has(line?.character_id))) return false;
   if (script.scenes !== undefined && !hasValidScenes(script)) return false;
   return true;
 }

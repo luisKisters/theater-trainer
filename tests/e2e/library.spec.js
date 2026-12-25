@@ -377,3 +377,16 @@ test('Delete asks once, also after the library was opened several times', async 
   await page.click('.btn-delete-script');
   expect(questions).toBe(1);
 });
+
+test('Back with the setup open leaves a usable page', async ({ page }) => {
+  await page.addInitScript(...injectMockProcessor(FIXTURE_SCRIPT));
+  await page.goto('/#settings');
+  await page.goto('/#add');
+  await page.fill('#paste-input', 'text');
+  await page.click('#btn-process');
+  await expect(page.locator('#setup-dialog')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#view-add')).toHaveClass(/active/);
+  await page.click('[data-view="settings"]', { timeout: 3000 });
+  await expect(page.locator('#view-settings')).toHaveClass(/active/);
+});

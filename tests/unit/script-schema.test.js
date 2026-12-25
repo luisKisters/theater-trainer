@@ -180,3 +180,9 @@ test('dropInvalidScenes keeps the script and valid scenes', () => {
   assert.equal(validateScript(repaired), true);
   assert.equal(dropInvalidScenes(null), null);
 });
+
+test('validateScript rejects lines that belong to no character', () => {
+  assert.equal(validateScript({
+    title: 'Play', language: 'en', characters: [{ id: 'a', name: 'A' }], lines: [{ character_id: 'x', text: 'hi' }],
+  }), false);
+});

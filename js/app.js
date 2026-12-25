@@ -657,6 +657,8 @@ function escHtml(str) {
 }
 
 function navigate(view) {
+  // An open modal in a hidden view would block the whole page.
+  document.querySelector('dialog[open]')?.close();
   VIEWS.forEach(v => {
     const el = document.getElementById(`view-${v}`);
     const tab = document.querySelector(`.nav-tab[data-view="${v}"]`);
