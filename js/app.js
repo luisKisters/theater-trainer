@@ -389,15 +389,16 @@ function renderRehearse(el) {
   }
 
   function closeSession() {
+    audioIO?.stop?.();
     if (!backendReady) return;
     backendReady = false;
     engine.onDisconnected();
-    audioIO.stop?.();
     backend.disconnect();
   }
 
   function stopSession() {
     audioIO?.stopMic?.();
+    if (backendReady) backend.endAudio?.();
     updateControls();
   }
 
@@ -464,6 +465,7 @@ function renderRehearse(el) {
       autoContinue: state.autoContinue,
       autoContinueDelayMs: state.autoContinueDelayMs,
       onSceneEnd: stopSession,
+      onPartnerSilent: () => showToast('Your partner did not answer. Press Next to go on.', 'err'),
     });
 
     backend.on('inputTranscription', ({ text }) => engine.onUserTranscript(text));
@@ -498,6 +500,7 @@ function renderRehearse(el) {
         });
       }
       if (closed) return closeSession();
+      if (!backendReady) return stopSession(); // the session ended while the browser asked for the mic
       engine.start();
     } catch (err) {
       if (closed) return closeSession();

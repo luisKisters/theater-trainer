@@ -285,6 +285,14 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
       return true;
     },
 
+    /** Words of a finished user line arrived late: judge that line again. */
+    correctPastLine(idx, spokenText) {
+      const { aligned, transcriptWords } = analyzeLineProgress(lines[idx].text, spokenText);
+      if (transcriptWords.length === 0) return;
+      lineHistory.set(idx, aligned);
+      render();
+    },
+
     /** Advance to the next line. After the last line the scene is done. */
     nextLine() {
       if (lineIndex < lines.length) {

@@ -36,8 +36,9 @@ function fakeTeleprompter(lines = SCRIPT) {
 function setup(t, { remainingMs = 0, ...options } = {}) {
   mock.timers.enable({ apis: ['setTimeout'] });
   t.after(() => mock.timers.reset());
-  const log = { cues: [], played: [], flushes: 0, ends: 0 };
+  const log = { cues: [], played: [], corrections: [], flushes: 0, ends: 0, silent: 0 };
   const tp = fakeTeleprompter();
+  tp.correctPastLine = (...args) => log.corrections.push(args);
   const engine = createTurnEngine({
     tp,
     sendCue: text => log.cues.push(text),
@@ -45,6 +46,7 @@ function setup(t, { remainingMs = 0, ...options } = {}) {
     autoContinue: true,
     autoContinueDelayMs: 2000,
     onSceneEnd: () => log.ends++,
+    onPartnerSilent: () => log.silent++,
     ...options,
   });
   const line = () => tp.getState().lineIndex;
@@ -115,16 +117,87 @@ test('a turnComplete without partner output does not skip the partner line', t =
   assert.equal(line(), 1);
 });
 
-test('an interrupted partner line is cued again, but only once', t => {
-  const { engine, log } = setup(t);
+test('an early answer that crosses the cue does not cost the partner line', t => {
+  const { engine, log, line } = setup(t);
   engine.start();
   engine.done();
-  for (let i = 0; i < 3; i++) {
-    engine.onPartnerAudio('a');
-    engine.onInterrupted();
-    engine.onTurnComplete();
-  }
+  engine.onPartnerAudio('early'); // started before the cue arrived at Gemini
+  engine.onInterrupted();         // by our cue
+  engine.onTurnComplete();
+  engine.onPartnerAudio('answer');
+  mock.timers.tick(20_000);
+  assert.equal(line(), 1);
+  assert.equal(log.cues.length, 1);
+  engine.onTurnComplete();
+  assert.equal(line(), 2);
+});
+
+test('a partner line that was really cut off is cued again after a short silence', t => {
+  const { engine, log, line } = setup(t);
+  engine.start();
+  engine.done();
+  engine.onPartnerAudio('a');
+  engine.onInterrupted();
+  engine.onTurnComplete();
+  mock.timers.tick(1499);
+  assert.equal(log.cues.length, 1);
+  mock.timers.tick(1);
   assert.equal(log.cues.length, 2);
+  assert.equal(line(), 1);
+});
+
+test('a partner that never answers is cued three times, then reported', t => {
+  const { engine, log, line } = setup(t);
+  engine.start();
+  engine.done();
+  for (let i = 0; i < 10; i++) mock.timers.tick(10_000);
+  assert.equal(log.cues.length, 3);
+  assert.equal(log.silent, 1);
+  assert.equal(line(), 1);
+});
+
+test('late words correct the line that just ended', t => {
+  const { engine, log } = setup(t);
+  engine.start();
+  engine.onUserTranscript('one two');
+  engine.done();
+  engine.onUserTranscript(' three');
+  engine.onUserTranscript(' four');
+  assert.deepEqual(log.corrections.at(-1), [0, 'one two three four']);
+});
+
+test('words before Pause still count, but do not end the line', t => {
+  const { engine, tp, line } = setup(t);
+  engine.start();
+  engine.pause();
+  engine.onUserTranscript(SCRIPT[0][1]);
+  mock.timers.tick(10_000);
+  assert.equal(line(), 0);
+  assert.equal(tp.getState().liveTranscript, SCRIPT[0][1]);
+});
+
+test('chunks join to words, but not across a break', t => {
+  const { engine, tp } = setup(t);
+  engine.start();
+  engine.onUserTranscript('one tw');
+  engine.onUserTranscript('o');
+  engine.onPartnerTranscript('Early.');
+  engine.onTurnComplete();
+  engine.onUserTranscript('three');
+  assert.equal(tp.getState().liveTranscript, 'one two three');
+});
+
+test('a word that grows takes back the matched ending', t => {
+  const { engine, tp, line } = setup(t);
+  tp.nextLine(); tp.nextLine();
+  engine.start();
+  engine.onUserTranscript('The end'); // matches
+  engine.onUserTranscript('less');    // no longer
+  mock.timers.tick(5000);
+  assert.equal(line(), 2);
+  engine.onUserTranscript(' end');
+  mock.timers.tick(2000);
+  assert.equal(line(), 3);
 });
 
 test('fast navigation sends one cue for the line it ends on', t => {

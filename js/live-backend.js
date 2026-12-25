@@ -105,6 +105,11 @@ export class GeminiLiveBackend extends EventEmitter {
     this._session?.sendRealtimeInput({ audio: { data: base64, mimeType: 'audio/pcm;rate=16000' } });
   }
 
+  /** Tell Gemini that the mic is off, so that it does not keep half a sentence. */
+  endAudio() {
+    this._session?.sendRealtimeInput({ audioStreamEnd: true });
+  }
+
   sendText(text) {
     this._session?.sendClientContent({
       turns: [{ role: 'user', parts: [{ text }] }],
