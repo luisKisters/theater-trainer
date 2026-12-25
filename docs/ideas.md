@@ -1,6 +1,10 @@
 # Theater Trainer Ideas
 
-## Script-Aware Turn Taking
+Status 2026-12-25: steps 1 to 7 of the implementation plan below are implemented on
+branch `script-aware-turns`. The README describes the actual behaviour and the
+actual thresholds. Steps 8 and 9 and the setup and scene ideas are still future work.
+
+## Script-Aware Turn Taking (implemented)
 
 The rehearsal loop should not let Gemini decide that the actor is done just because
 there was silence. Silence is a weak signal during rehearsal: the actor may be
@@ -20,7 +24,7 @@ Gemini must not speak until one of these happens:
 
 VAD should not independently end the actor's turn.
 
-## Proposed User-Turn State Machine
+## Proposed User-Turn State Machine (implemented)
 
 Each user line should move through explicit states:
 
@@ -35,7 +39,7 @@ Only `done` should allow partner output to be played or displayed.
 If Gemini starts output before `done`, the app should flush/ignore that output and
 stay on the actor's line.
 
-## Live Transcript UX
+## Live Transcript UX (implemented)
 
 The app should show what it hears while the actor is speaking.
 
@@ -51,7 +55,7 @@ Suggested display:
 This means corrections should be based on the final aligned script attempt, not on
 every incidental thing the actor says while thinking.
 
-## Matching Rules
+## Matching Rules (implemented)
 
 Use deterministic matching first. Do not add another LLM call for the first version.
 
@@ -75,7 +79,7 @@ finalize the line.
 
 The `Done` button should immediately finalize the line even if confidence is low.
 
-## Reveal Behavior
+## Reveal Behavior (implemented)
 
 Reveal should be based on current matching progress, not only on the last manually
 revealed word.
@@ -90,7 +94,7 @@ Example:
 This requires the teleprompter to keep a live `matchedWordIndex` from transcript
 alignment and use that as the baseline for reveal.
 
-## Word Blank Rendering
+## Word Blank Rendering (implemented)
 
 Future and hidden words should use one blank per script word, with width based on
 that word's actual length.
@@ -112,7 +116,7 @@ When a word is matched, its exact blank should fill with the recognized/script w
 Wrong words should be shown only after finalization, not while the actor is still
 thinking through the line.
 
-## Controls
+## Controls (implemented)
 
 The controls should be clearer and fewer.
 
@@ -130,7 +134,7 @@ Secondary controls:
 Avoid unclear labels such as `Compact to cue` in the rehearsal controls. That concept
 belongs in setup, before rehearsal begins.
 
-## Parse And Setup Flow
+## Parse And Setup Flow (future)
 
 After the script is parsed, before entering rehearsal, the app should ask for:
 
@@ -166,16 +170,18 @@ This would allow:
 
 ## Implementation Plan
 
-1. Add live transcript display for the current user line.
-2. Add filler-word filtering and live line matching.
-3. Drive reveal pointer from matched progress.
-4. Add `Done` / `Continue` as the reliable manual finalizer.
-5. Gate partner output until the user line is finalized.
-6. Change auto-turn completion from VAD-driven to match-driven with a short
+1. Done: Add live transcript display for the current user line.
+2. Done: Add filler-word filtering and live line matching.
+3. Done: Drive reveal pointer from matched progress.
+4. Done: Add `Done` as the reliable manual finalizer.
+5. Done: Gate partner output until the user line is finalized.
+6. Done: Change auto-turn completion from VAD-driven to match-driven with a short
    post-match delay.
-7. Replace generic future placeholders with per-word blanks based on actual line text.
-8. Move compaction into the post-parse setup flow and rename it to plain language.
-9. Extend script schema later for scenes and long document uploads.
+7. Done: Replace generic future placeholders with per-word blanks based on actual
+   line text.
+8. Future: Move compaction into the post-parse setup flow and rename it to plain
+   language.
+9. Future: Extend script schema later for scenes and long document uploads.
 
 ## Non-Goals For First Pass
 

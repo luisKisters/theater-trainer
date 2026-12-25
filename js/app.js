@@ -295,9 +295,9 @@ function renderRehearse(el) {
   const TURN_LABELS = {
     user_idle: 'Your line',
     user_speaking: 'Listening',
-    user_likely_done: state.autoContinue ? 'Line complete, continuing' : 'Line complete, press Done',
+    user_likely_done: state.autoContinue ? 'Line complete, partner next' : 'Line complete, press Done',
     user_done: 'Line complete',
-    partner_speaking: 'Partner speaking',
+    partner_speaking: "Partner's line",
     scene_done: 'End of scene',
   };
 
@@ -515,7 +515,7 @@ function renderSettings(el) {
       <legend class="form-label">When you finish a line</legend>
       <label class="choice">
         <input type="radio" name="turn-mode" id="turn-mode-auto" value="auto"${state.autoContinue ? ' checked' : ''} />
-        Auto-continue after matched ending
+        Automatic: your partner answers after the app hears the end of your line
       </label>
       <label class="choice">
         <input type="radio" name="turn-mode" id="turn-mode-manual" value="manual"${state.autoContinue ? '' : ' checked'} />
@@ -539,7 +539,7 @@ function renderSettings(el) {
         <input type="range" id="slider-wait" min="1500" max="6000" step="100" value="${state.waitMs}" />
         <span class="slider-val" id="wait-display">${waitSec}s</span>
       </div>
-      <p class="form-note">How much silence Gemini accepts before it treats your speech as finished. This does not end your line.</p>
+      <p class="form-note">How long you can stay silent before Gemini treats your speech as finished. This never ends your line. A longer value causes fewer early answers, which the app drops but which still count as Gemini usage.</p>
     </details>
 
     <button class="btn primary" id="btn-save-settings">Save Settings</button>

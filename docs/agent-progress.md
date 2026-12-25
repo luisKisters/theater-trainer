@@ -74,3 +74,34 @@ constraint.
 
 Tasks 1–8 were committed on branch theater-trainer-mvp in prior iterations.
 Task 9 (this report + final validation) is committed as feat: final review, completion report, all tests pass.
+
+---
+
+# Script-Aware Turn Taking
+
+Date: 2026-12-25
+Branch: script-aware-turns
+Plan: docs/plans/script-aware-turn-taking.md
+
+## Open
+
+- **Task 10, the real-key test, is still open.** Nobody has rehearsed with a real
+  Gemini key and a real microphone yet. All tests below use mocks. The short flow is
+  in docs/manual-smoke-test.md, section 9a.
+- Tasks 8 (setup after parsing) and 9 (scenes) are not part of this branch.
+
+## Result
+
+- The actor's line ends only with Done, or when the transcript matches the end of the
+  line and the delay (1, 2 or 3 s, default 2 s) passes. Silence alone never ends it.
+- The app drops partner output that arrives before the line has ended, and then cues
+  Gemini with the exact next partner lines. Microphone audio is sent only during the
+  actor's own lines.
+- Settings use one choice, automatic or manual only, instead of the two flags
+  `autoContinue` and `manualTurnMode` from the plan. The old wait slider is now
+  Settings > Advanced > Microphone pause tolerance.
+
+## Tests
+
+- 101 Node unit tests pass.
+- 69 Playwright browser tests pass (mocked Gemini backend).

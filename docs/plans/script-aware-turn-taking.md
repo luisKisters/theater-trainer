@@ -534,17 +534,17 @@ No console errors appear. No secret is committed.
 
 ### Task 11: Update Documentation And Current Limitations
 
-- [ ] Update `README.md`.
-- [ ] Remove or rewrite text saying VAD is always the turn-taking mechanism.
-- [ ] Document script-aware turn taking.
-- [ ] Document live transcript display.
-- [ ] Document Done button behavior.
-- [ ] Document auto-continue thresholds.
-- [ ] Document known transcription limitations.
-- [ ] Update `docs/manual-smoke-test.md` with the agent-browser real-key flow.
-- [ ] Update `docs/ideas.md` to mark implemented items or keep remaining future ideas clear.
-- [ ] Update `docs/agent-progress.md` with completion notes.
-- [ ] Run `bash scripts/local-validate.sh`.
+- [x] Update `README.md`.
+- [x] Remove or rewrite text saying VAD is always the turn-taking mechanism.
+- [x] Document script-aware turn taking.
+- [x] Document live transcript display.
+- [x] Document Done button behavior.
+- [x] Document auto-continue thresholds.
+- [x] Document known transcription limitations.
+- [x] Update `docs/manual-smoke-test.md` with the agent-browser real-key flow.
+- [x] Update `docs/ideas.md` to mark implemented items or keep remaining future ideas clear.
+- [x] Update `docs/agent-progress.md` with completion notes.
+- [x] Run `bash scripts/local-validate.sh`.
 
 Acceptance criteria:
 
