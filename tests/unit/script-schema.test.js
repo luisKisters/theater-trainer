@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { buildIngestParts, validateScript } = await import('../../js/script-schema.js');
+const { buildIngestParts, validateScript, dropInvalidScenes } = await import('../../js/script-schema.js');
 const { fileToBase64, MockProcessor, FIXTURE_SCRIPT } = await import('../../js/script-processor.js');
 
 // --- buildIngestParts ---
@@ -150,4 +150,39 @@ test('MockProcessor.process returns independent copies (no shared reference)', a
 test('MockProcessor fixture has at least 2 characters and 3 lines', () => {
   assert.ok(FIXTURE_SCRIPT.characters.length >= 2);
   assert.ok(FIXTURE_SCRIPT.lines.length >= 3);
+});
+
+// --- scenes ---
+
+const withScenes = scenes => ({
+  title: 'Play', language: 'en',
+  characters: [{ id: 'a', name: 'A' }],
+  lines: [{ character_id: 'a', text: 'one' }, { character_id: 'a', text: 'two' }],
+  scenes,
+});
+const scene = (startLine, endLine, id = 's1') => ({ id, title: 'Scene', summary: '', startLine, endLine });
+
+test('validateScript accepts scenes within bounds', () => {
+  assert.equal(validateScript(withScenes([scene(0, 0), scene(1, 1, 's2')])), true);
+});
+
+test('validateScript rejects invalid scene bounds and duplicate ids', () => {
+  for (const scenes of [[scene(0, 2)], [scene(-1, 0)], [scene(1, 0)], [scene(0, 0.5)], [scene(0, 0), scene(1, 1)], 'none']) {
+    assert.equal(validateScript(withScenes(scenes)), false, JSON.stringify(scenes));
+  }
+});
+
+test('dropInvalidScenes keeps the script and valid scenes', () => {
+  const good = withScenes([scene(0, 1)]);
+  assert.equal(dropInvalidScenes(good), good);
+  const repaired = dropInvalidScenes(withScenes([scene(0, 2)]));
+  assert.equal('scenes' in repaired, false);
+  assert.equal(validateScript(repaired), true);
+  assert.equal(dropInvalidScenes(null), null);
+});
+
+test('validateScript rejects lines that belong to no character', () => {
+  assert.equal(validateScript({
+    title: 'Play', language: 'en', characters: [{ id: 'a', name: 'A' }], lines: [{ character_id: 'x', text: 'hi' }],
+  }), false);
 });

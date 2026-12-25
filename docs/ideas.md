@@ -1,8 +1,9 @@
 # Theater Trainer Ideas
 
 Status 2026-12-25: steps 1 to 7 of the implementation plan below are implemented on
-branch `script-aware-turns`. The README describes the actual behaviour and the
-actual thresholds. Steps 8 and 9 and the setup and scene ideas are still future work.
+branch `script-aware-turns`. Steps 8 and 9, the setup after parsing and scenes, are
+implemented on branch `rehearsal-setup`. The README describes the actual behaviour.
+AI summaries of skipped parts and very long documents are still future ideas.
 
 ## Script-Aware Turn Taking (implemented)
 
@@ -134,7 +135,7 @@ Secondary controls:
 Avoid unclear labels such as `Compact to cue` in the rehearsal controls. That concept
 belongs in setup, before rehearsal begins.
 
-## Parse And Setup Flow (future)
+## Parse And Setup Flow (implemented, except long documents and AI summaries)
 
 After the script is parsed, before entering rehearsal, the app should ask for:
 
@@ -168,6 +169,18 @@ This would allow:
 - creating short summaries for non-role sections
 - practicing only the user's role lines and cues
 
+What is implemented: the setup dialog opens after parsing and from the Library. It
+asks for the scene, the role, and one of three modes: from the start, start just
+before my first line, or only my lines with their cue lines. Scenes are stored as
+`startLine` and `endLine` positions in the flat `lines` list, not as nested lines.
+Each scene has a one-sentence summary from Gemini. Notes for skipped lines are made
+locally, for example "Skipped 3 lines from Newton, Möbius".
+
+Still future:
+
+- uploading a full play or book that is too long for one request
+- short AI summaries of the skipped parts, instead of the local notes
+
 ## Implementation Plan
 
 1. Done: Add live transcript display for the current user line.
@@ -179,9 +192,10 @@ This would allow:
    post-match delay.
 7. Done: Replace generic future placeholders with per-word blanks based on actual
    line text.
-8. Future: Move compaction into the post-parse setup flow and rename it to plain
+8. Done: Move compaction into the post-parse setup flow and rename it to plain
    language.
-9. Future: Extend script schema later for scenes and long document uploads.
+9. Done: Extend the script schema for scenes. Long document uploads are still
+   future work.
 
 ## Non-Goals For First Pass
 

@@ -42,6 +42,35 @@ API from your browser.
 
 ---
 
+## Setting up a rehearsal
+
+After a script is processed, and each time you press **Open** in the Library, the
+setup dialog opens. Choose:
+
+- **Scene.** This choice is shown only if the script has scenes. The default is
+  **Whole script**. Under the list you see a one-sentence summary of the scene.
+- **Your role.** A role that has no lines in the chosen scene is grayed out.
+- **What to rehearse:**
+  - **From the start**: every line, from the first line.
+  - **Start just before my first line**: the chosen number of cue lines before your
+    first line, then everything after it.
+  - **Only my lines: skip ahead to each cue**: only your lines, each with the chosen
+    number of cue lines before it. All other lines are left out.
+
+For the last two choices, also set the number of **cue lines** (1 to 5, default 2),
+and choose if a note shows where lines are skipped, for example
+"Skipped 3 lines from Newton, Möbius". The app makes these notes itself, without AI.
+
+The app saves your choices for each script and shows them on the Library card.
+
+When Gemini processes a script, it also finds the scenes if the text has clear scene
+or act headings. If the scene positions are impossible, the app keeps the script
+without scenes. The app cannot see every wrong position, so a scene can start a few
+lines too early or too late. Scripts that you added with an older version of the app have no scenes.
+Process such a script again to get them.
+
+---
+
 ## Turn taking
 
 Your line ends in only two ways:
@@ -64,9 +93,11 @@ it, and a missed word has a dashed red underline. If the app heard nothing, it m
 nothing.
 
 When your line has ended, the app sends Gemini a cue with the exact next partner
-lines. If Gemini answers during one of your pauses, the app drops that answer: you
-see no text and hear no sound. The app sends your microphone audio only during your
-own lines, so the partner does not hear itself.
+lines. If Gemini does not answer a cue, the app sends it again up to two times,
+after about 10 s each time, and then asks you to press Next. If Gemini answers
+during one of your pauses, the app drops that answer: you see no text and hear no
+sound. The app sends your microphone audio only during your own lines, so the partner
+does not hear itself.
 
 In **Settings**, choose **Manual only** if you want only Done to end your lines.
 **Settings > Advanced > Microphone pause tolerance** only sets how long Gemini waits
@@ -125,6 +156,13 @@ CI runs the same script on every push via `.github/workflows/ci.yml`.
   which has a free quota.
 - **Single active session.** The app manages one Live API session at a time.
   Closing and reopening the Rehearse view reconnects.
+- **Sessions have time limits.** Gemini closes a session after about 2 minutes
+  without activity, for example during a long Pause. A connection also lasts only
+  about 10 minutes. Then the app says that the session is disconnected, and **Start**
+  connects again on the same line.
+- **Scenes can be a few lines off.** The app drops scenes only if their positions
+  are impossible. If Gemini counts the lines wrong, a scene can start a few lines
+  too early or too late.
 - **No multi-user / no cloud sync.** Scripts are stored in localStorage and do not
   sync across devices.
 - **Transcription is not exact.** Gemini can write numbers as digits, and it can
@@ -161,6 +199,7 @@ js/
   match.js              LCS word-alignment (deterministic corrections)
   line-progress.js      Filler filter + "is the line complete?" check
   turn-engine.js        Who may speak: Done, auto-continue, partner cues
+  rehearsal-plan.js     Setup choices -> lines to rehearse, notes for skipped lines
   audio-dsp.js          Pure DSP: resample, base64 encode
   audio.js              MicCapture + PcmPlayer (AudioWorklet); MockAudioIO
   script-schema.js      Gemini response schema + validateScript()

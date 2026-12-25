@@ -1,6 +1,7 @@
 import { load, save } from './store.js';
 import { loadScripts, addScript, deleteScript, updateScript } from './scripts-store.js';
-import { validateScript } from './script-schema.js';
+import { validateScript, dropInvalidScenes } from './script-schema.js';
+import { buildRehearsal, rehearsalSetup, sceneLines } from './rehearsal-plan.js';
 import { fileToBase64 } from './script-processor.js';
 import { createTeleprompter } from './teleprompter.js';
 import { buildVadConfig } from './turn-config.js';
@@ -9,6 +10,14 @@ import { createTurnEngine } from './turn-engine.js';
 const VIEWS = ['library', 'add', 'rehearse', 'settings'];
 let _rehearseCleanup = null;
 const DYNAMIC_VIEWS = new Set(['library', 'rehearse', 'settings']);
+
+const PENDING_SETUP_KEY = 'tt_pending_setup';
+const MODE_LABELS = {
+  full: 'From the start',
+  first_line: 'Start just before my first line',
+  cues: 'Only my lines: skip ahead to each cue',
+};
+const CUE_LINE_COUNTS = [1, 2, 3, 4, 5];
 
 const AUTO_CONTINUE_DELAYS_MS = [1000, 2000, 3000];
 
@@ -36,12 +45,17 @@ function renderLibrary(el) {
 
   const cards = scripts.map(s => {
     const lineCount = s.lines?.length || 0;
-    const roleName = s.characters?.find(c => c.id === s.selectedRole)?.name || 'No role selected';
+    const setup = rehearsalSetup(s);
+    const roleName = s.characters?.find(c => c.id === setup.selectedRole)?.name;
+    const setupLabel = roleName
+      ? [roleName, s.scenes?.find(scene => scene.id === setup.selectedScene)?.title, MODE_LABELS[setup.rehearsalMode]].filter(Boolean).join(' · ')
+      : 'No role selected';
     return `
       <div class="script-card">
         <div class="info">
           <div class="title">${escHtml(s.title)}</div>
-          <div class="meta">${escHtml(s.author || 'Unknown')} · ${lineCount} lines · ${escHtml(s.language || '')} · ${escHtml(roleName)}</div>
+          <div class="meta">${escHtml(s.author || 'Unknown')} · ${lineCount} lines · ${escHtml(s.language || '')}</div>
+          <div class="meta setup-meta">${escHtml(setupLabel)}</div>
         </div>
         <button class="btn accent btn-open-script" data-script-id="${escHtml(s.id)}">Open</button>
         <button class="btn btn-delete-script" data-script-id="${escHtml(s.id)}">Delete</button>
@@ -52,19 +66,13 @@ function renderLibrary(el) {
   el.innerHTML = `
     <h1>Script Library</h1>
     <div id="library-list">${cards}</div>
-    <div id="role-picker-dialog" class="dialog hidden" role="dialog" aria-modal="true" aria-label="Pick Your Role">
-      <div class="dialog-content">
-        <h2>Pick Your Role</h2>
-        <div id="role-picker-list"></div>
-        <button class="btn" id="btn-close-role-picker">Cancel</button>
-      </div>
-    </div>
+    <dialog id="setup-dialog" aria-labelledby="setup-title"></dialog>
   `;
 
-  el.addEventListener('click', e => {
+  el.querySelector('#library-list').addEventListener('click', e => {
     const openBtn = e.target.closest('.btn-open-script');
     if (openBtn) {
-      showRolePicker(el, openBtn.dataset.scriptId);
+      showSetup(el, openBtn.dataset.scriptId);
       return;
     }
 
@@ -77,40 +85,101 @@ function renderLibrary(el) {
     }
   });
 
-  const pendingRolePickId = globalThis.sessionStorage?.getItem('tt_pending_role_pick');
-  if (pendingRolePickId && scripts.some(s => s.id === pendingRolePickId)) {
-    globalThis.sessionStorage?.removeItem('tt_pending_role_pick');
-    setTimeout(() => showRolePicker(el, pendingRolePickId), 0);
+  const pendingSetupId = globalThis.sessionStorage?.getItem(PENDING_SETUP_KEY);
+  if (pendingSetupId) {
+    globalThis.sessionStorage.removeItem(PENDING_SETUP_KEY);
+    showSetup(el, pendingSetupId);
   }
 }
 
-function showRolePicker(el, scriptId) {
+/** Role, start mode and scene are chosen here, before the rehearsal starts. */
+function showSetup(el, scriptId) {
   const script = loadScripts().find(s => s.id === scriptId);
   if (!script) return;
 
-  const dialog = el.querySelector('#role-picker-dialog');
-  const list = el.querySelector('#role-picker-list');
+  const setup = rehearsalSetup(script);
+  const dialog = el.querySelector('#setup-dialog');
+  const option = (value, label, selected) =>
+    `<option value="${escHtml(value)}"${selected ? ' selected' : ''}>${escHtml(label)}</option>`;
+  const radio = (name, value, label, checked) => `
+    <label class="choice">
+      <input type="radio" name="${name}" value="${escHtml(value)}" required${checked ? ' checked' : ''} />
+      <span>${escHtml(label)}</span>
+    </label>`;
 
-  list.innerHTML = script.characters.map(c => `
-    <button class="btn role-btn" data-role-id="${escHtml(c.id)}" data-script-id="${escHtml(scriptId)}">
-      ${escHtml(c.name)}
-    </button>
-  `).join('');
+  dialog.innerHTML = `
+    <form method="dialog">
+      <h2 id="setup-title">Set up your rehearsal</h2>
+      ${script.scenes?.length ? `
+        <div class="form-group">
+          <label class="form-label" for="setup-scene">Scene</label>
+          <select class="form-input" id="setup-scene">
+            ${option('', 'Whole script', !setup.selectedScene)}
+            ${script.scenes.map(scene => option(scene.id, scene.title, scene.id === setup.selectedScene)).join('')}
+          </select>
+          <p class="form-note" id="setup-scene-summary"></p>
+        </div>` : ''}
+      <fieldset class="form-group choice-group" id="setup-roles">
+        <legend class="form-label">Your role</legend>
+        ${script.characters.map(c => radio('role', c.id, c.name, c.id === setup.selectedRole)).join('')}
+        ${script.scenes?.length ? '<p class="form-note">Roles with no lines in the scene are grayed out.</p>' : ''}
+      </fieldset>
+      <fieldset class="form-group choice-group">
+        <legend class="form-label">What to rehearse</legend>
+        ${Object.entries(MODE_LABELS).map(([mode, label]) => radio('mode', mode, label, mode === setup.rehearsalMode)).join('')}
+      </fieldset>
+      <div id="setup-skip-options">
+        <div class="form-group">
+          <label class="form-label" for="setup-cue-lines">Cue lines before my line</label>
+          <select class="form-input" id="setup-cue-lines">
+            ${CUE_LINE_COUNTS.map(n => option(n, String(n), n === setup.cueLineCount)).join('')}
+          </select>
+        </div>
+        <label class="choice form-group">
+          <input type="checkbox" id="setup-summarize"${setup.summarizeSkipped ? ' checked' : ''} />
+          <span>Show a note where lines are skipped</span>
+        </label>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn primary" type="submit" id="btn-setup-rehearse">Rehearse</button>
+        <button class="btn" type="button" id="btn-setup-cancel">Cancel</button>
+      </div>
+    </form>
+  `;
 
-  dialog.classList.remove('hidden');
+  const form = dialog.querySelector('form');
+  const sceneSelect = dialog.querySelector('#setup-scene');
 
-  list.querySelectorAll('.role-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      updateScript(btn.dataset.scriptId, { selectedRole: btn.dataset.roleId });
-      save({ ...load(), currentScriptId: btn.dataset.scriptId });
-      dialog.classList.add('hidden');
-      location.hash = 'rehearse';
+  function refresh() {
+    const sceneId = sceneSelect?.value || null;
+    if (sceneSelect) {
+      dialog.querySelector('#setup-scene-summary').textContent =
+        script.scenes.find(scene => scene.id === sceneId)?.summary || '';
+    }
+    const speaking = new Set(sceneLines(script, sceneId).map(line => line.character_id));
+    dialog.querySelectorAll('[name="role"]').forEach(input => {
+      input.disabled = !speaking.has(input.value);
+      if (input.disabled) input.checked = false;
     });
-  });
+    dialog.querySelector('#setup-skip-options').hidden = form.elements.mode.value === 'full';
+  }
+  form.addEventListener('change', refresh);
+  refresh();
 
-  dialog.querySelector('#btn-close-role-picker')?.addEventListener('click', () => {
-    dialog.classList.add('hidden');
+  form.addEventListener('submit', () => {
+    updateScript(scriptId, {
+      selectedRole: form.elements.role.value,
+      selectedScene: sceneSelect?.value || null,
+      rehearsalMode: form.elements.mode.value,
+      cueLineCount: parseInt(dialog.querySelector('#setup-cue-lines').value, 10),
+      summarizeSkipped: dialog.querySelector('#setup-summarize').checked,
+    });
+    save({ ...load(), currentScriptId: scriptId });
+    location.hash = 'rehearse';
   });
+  dialog.querySelector('#btn-setup-cancel').addEventListener('click', () => dialog.close());
+
+  dialog.showModal();
 }
 
 function renderAdd(el) {
@@ -154,10 +223,8 @@ function renderAdd(el) {
 
     try {
       let processor;
-      let usesInjectedProcessor = false;
       if (window.__TT_BACKENDS__?.scriptProcessor) {
         processor = window.__TT_BACKENDS__.scriptProcessor;
-        usesInjectedProcessor = true;
       } else {
         const state = load();
         if (!state.apiKey) {
@@ -171,7 +238,7 @@ function renderAdd(el) {
         allFiles.map(async f => ({ mimeType: f.type, data: await fileToBase64(f) }))
       );
 
-      const result = await processor.process({ text, files });
+      const result = dropInvalidScenes(await processor.process({ text, files }));
 
       if (!validateScript(result)) {
         throw new Error('Invalid script structure returned by processor');
@@ -179,12 +246,13 @@ function renderAdd(el) {
 
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
       addScript({ id, ...result, selectedRole: null, addedAt: new Date().toISOString() });
-      if (!usesInjectedProcessor) {
-        globalThis.sessionStorage?.setItem('tt_pending_role_pick', id);
-      }
+      globalThis.sessionStorage?.setItem(PENDING_SETUP_KEY, id);
 
       setStatus(statusEl, 'Script added!', 'ok');
-      setTimeout(() => { location.hash = 'library'; }, 600);
+      setTimeout(() => {
+        location.hash = 'library';
+        renderAdd(el); // an empty form for the next script
+      }, 600);
     } catch (err) {
       setStatus(statusEl, `Error: ${err.message}`, 'error');
       btn.disabled = false;
@@ -224,8 +292,8 @@ function renderRehearse(el) {
   }
 
   const scripts = loadScripts();
-  const script = scripts.find(s => s.id === state.currentScriptId);
-  if (!script || !script.selectedRole) {
+  const savedScript = scripts.find(s => s.id === state.currentScriptId);
+  if (!savedScript || !savedScript.selectedRole) {
     el.innerHTML = `
       <div class="empty-state">
         <div class="icon">🎭</div>
@@ -236,6 +304,7 @@ function renderRehearse(el) {
     return;
   }
 
+  const { script, notes } = buildRehearsal(savedScript);
   const role = script.characters.find(c => c.id === script.selectedRole);
   el.innerHTML = `
     <div class="rehearse-header">
@@ -334,6 +403,7 @@ function renderRehearse(el) {
   }
 
   tp = createTeleprompter(sceneInner, script, script.selectedRole, {
+    notes,
     showCorrections: state.showCorrections,
     onStateChange: (tpState) => {
       updateProgress(tpState);
@@ -383,9 +453,7 @@ function renderRehearse(el) {
       ]);
       backend = new lbMod.GeminiLiveBackend(state.apiKey, state.liveModel);
       audioIO = new audioMod.AudioIO();
-      const systemPrompt = lbMod.buildSystemPrompt(script, script.selectedRole, {
-        startLineIndex: tp.getState().lineIndex,
-      });
+      const systemPrompt = lbMod.buildSystemPrompt(script, script.selectedRole);
       const vadConfig = buildVadConfig(state.waitMs);
       await backend.connect({ voice: state.voice, vadConfig, systemPrompt });
     }
@@ -469,7 +537,6 @@ function renderRehearse(el) {
     updateLiveTranscript: (text) => tp.updateLiveTranscript(text),
     streamPartnerWord: () => tp.streamPartnerWord(),
     streamPartnerText: (text) => tp.streamPartnerText(text),
-    compactToNextUserTurn: (promptLines) => tp.compactToNextUserTurn(promptLines),
   };
 
   _rehearseCleanup = () => {
@@ -590,6 +657,8 @@ function escHtml(str) {
 }
 
 function navigate(view) {
+  // An open modal in a hidden view would block the whole page.
+  document.querySelector('dialog[open]')?.close();
   VIEWS.forEach(v => {
     const el = document.getElementById(`view-${v}`);
     const tab = document.querySelector(`.nav-tab[data-view="${v}"]`);

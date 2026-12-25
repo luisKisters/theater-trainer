@@ -14,12 +14,10 @@ class EventEmitter {
  * Build the system prompt that turns Gemini into an expressive scene partner.
  * The AI plays every character except userRoleId and never corrects the user.
  */
-export function buildSystemPrompt(script, userRoleId, options = {}) {
+export function buildSystemPrompt(script, userRoleId) {
   const userChar = script.characters.find(c => c.id === userRoleId);
   const otherChars = script.characters.filter(c => c.id !== userRoleId);
-  const startLineIndex = Math.max(0, options.startLineIndex || 0);
   const scriptText = script.lines
-    .slice(startLineIndex)
     .map(l => {
       const name = script.characters.find(c => c.id === l.character_id)?.name || l.character_id;
       return `${name}: ${l.text}`;
@@ -31,9 +29,8 @@ export function buildSystemPrompt(script, userRoleId, options = {}) {
 Script: "${script.title}"${script.author ? ` by ${script.author}` : ''}
 
 The human plays ${userChar?.name || userRoleId}. You perform all other characters: ${otherChars.map(c => c.name).join(', ')}.
-${startLineIndex > 0 ? `\nThe rehearsal starts at script line ${startLineIndex + 1}. Do not speak earlier lines.` : ''}
 
-Script from the rehearsal start:
+Lines of this rehearsal:
 ${scriptText}
 
 Rules:

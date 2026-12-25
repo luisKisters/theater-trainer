@@ -1,4 +1,4 @@
-const CACHE = 'tt-shell-v3';
+const CACHE = 'tt-shell-v4';
 const SHELL = [
   '/',
   '/index.html',
@@ -10,6 +10,7 @@ const SHELL = [
   '/js/line-progress.js',
   '/js/live-backend.js',
   '/js/match.js',
+  '/js/rehearsal-plan.js',
   '/js/script-processor.js',
   '/js/script-schema.js',
   '/js/scripts-store.js',

@@ -447,27 +447,27 @@ do not break. User can choose manual-only mode.
 
 ### Task 8: Move Role And Cue Setup After Parsing
 
-- [ ] Replace immediate post-parse Library role picker with a setup dialog/page.
-- [ ] Setup must require role selection.
-- [ ] Setup must offer start mode Full script.
-- [ ] Setup must offer start mode Start near my first line.
-- [ ] Setup must offer start mode Role-focused with cue lines.
-- [ ] Setup must offer cue line count with default 2.
-- [ ] Setup must offer Summarize skipped sections checkbox.
-- [ ] Rename compaction language to Skip ahead to my next cue.
-- [ ] Store setup fields on script as `selectedRole`, `rehearsalMode`, `cueLineCount`, and `summarizeSkipped`.
-- [ ] For this task, summaries must be deterministic and local: `Skipped N lines from Character A, Character B`.
-- [ ] Move existing compact behavior into setup/start behavior.
-- [ ] Ensure old saved scripts without setup fields still open.
-- [ ] Update `tests/e2e/library.spec.js`.
-- [ ] Test setup appears after processing.
-- [ ] Test Einstein can be selected.
-- [ ] Test full script mode starts at line 0.
-- [ ] Test role-focused mode starts two cue lines before the first Einstein line.
-- [ ] Test deterministic skipped summary appears.
-- [ ] Test setup choices persist in Library metadata.
-- [ ] Run `npx playwright test tests/e2e/library.spec.js tests/e2e/rehearse.spec.js`.
-- [ ] Run `bash scripts/local-validate.sh`.
+- [x] Replace immediate post-parse Library role picker with a setup dialog/page.
+- [x] Setup must require role selection.
+- [x] Setup must offer start mode Full script.
+- [x] Setup must offer start mode Start near my first line.
+- [x] Setup must offer start mode Role-focused with cue lines.
+- [x] Setup must offer cue line count with default 2.
+- [x] Setup must offer Summarize skipped sections checkbox.
+- [x] Rename compaction language to Skip ahead to my next cue.
+- [x] Store setup fields on script as `selectedRole`, `rehearsalMode`, `cueLineCount`, and `summarizeSkipped`.
+- [x] For this task, summaries must be deterministic and local: `Skipped N lines from Character A, Character B`.
+- [x] Move existing compact behavior into setup/start behavior.
+- [x] Ensure old saved scripts without setup fields still open.
+- [x] Update `tests/e2e/library.spec.js`.
+- [x] Test setup appears after processing.
+- [x] Test Einstein can be selected.
+- [x] Test full script mode starts at line 0.
+- [x] Test role-focused mode starts two cue lines before the first Einstein line.
+- [x] Test deterministic skipped summary appears.
+- [x] Test setup choices persist in Library metadata.
+- [x] Run `npx playwright test tests/e2e/library.spec.js tests/e2e/rehearse.spec.js`.
+- [x] Run `bash scripts/local-validate.sh`.
 
 Acceptance criteria:
 
@@ -476,21 +476,21 @@ cue button exists in rehearsal controls. Existing library flows remain usable.
 
 ### Task 9: Prepare Optional Scene Schema For Long Documents
 
-- [ ] Extend script schema to accept optional `scenes`.
-- [ ] Keep flat `lines` required for backward compatibility.
-- [ ] Validate scene `startLine` and `endLine` bounds when scenes exist.
-- [ ] Update Gemini ingestion prompt to request scenes when obvious.
-- [ ] Hide scene picker when scenes are absent.
-- [ ] Show scene picker in setup when scenes are present.
-- [ ] Selecting a scene starts rehearsal within scene bounds.
-- [ ] Update `tests/unit/script-schema.test.js`.
-- [ ] Update `tests/e2e/library.spec.js`.
-- [ ] Test old flat schema still validates.
-- [ ] Test schema with scenes validates.
-- [ ] Test invalid scene bounds reject.
-- [ ] Test setup hides scene picker without scenes.
-- [ ] Test setup shows scene picker with scenes.
-- [ ] Run `bash scripts/local-validate.sh`.
+- [x] Extend script schema to accept optional `scenes`.
+- [x] Keep flat `lines` required for backward compatibility.
+- [x] Validate scene `startLine` and `endLine` bounds when scenes exist.
+- [x] Update Gemini ingestion prompt to request scenes when obvious.
+- [x] Hide scene picker when scenes are absent.
+- [x] Show scene picker in setup when scenes are present.
+- [x] Selecting a scene starts rehearsal within scene bounds.
+- [x] Update `tests/unit/script-schema.test.js`.
+- [x] Update `tests/e2e/library.spec.js`.
+- [x] Test old flat schema still validates.
+- [x] Test schema with scenes validates.
+- [x] Test invalid scene bounds reject.
+- [x] Test setup hides scene picker without scenes.
+- [x] Test setup shows scene picker with scenes.
+- [x] Run `bash scripts/local-validate.sh`.
 
 Acceptance criteria:
 

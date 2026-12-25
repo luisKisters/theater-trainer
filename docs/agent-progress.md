@@ -105,3 +105,10 @@ Plan: docs/plans/script-aware-turn-taking.md
 
 - 101 Node unit tests pass.
 - 69 Playwright browser tests pass (mocked Gemini backend).
+
+## Rehearsal setup (branch rehearsal-setup)
+
+Tasks 8 and 9 are done on branch `rehearsal-setup`: a setup dialog for scene, role,
+mode and cue lines replaces the role picker, and Gemini now also returns scenes.
+109 unit tests and 77 Playwright tests pass with a mocked Gemini, but scene detection
+with a real Gemini key has not been tried yet.
