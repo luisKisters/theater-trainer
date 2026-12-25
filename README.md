@@ -1,3 +1,5 @@
+<p align="center"><img src="icons/icon.svg" width="96" height="96" alt="Theater Trainer icon"></p>
+
 # Theater Trainer
 
 A progressive web app for rehearsing theatre lines with an AI scene partner.
