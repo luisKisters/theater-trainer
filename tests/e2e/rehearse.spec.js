@@ -81,9 +81,9 @@ async function setupRehearseWithLive(page, script = FIXTURE_SCRIPT) {
   await expect(page.locator('#view-library')).toHaveClass(/active/, { timeout: 5000 });
 
   // Open script → pick role alice → land on Rehearse
-  await page.click('.btn-open-script');
-  await expect(page.locator('#role-picker-dialog')).toBeVisible();
-  await page.click('[data-role-id="alice"]');
+  await expect(page.locator('#setup-dialog')).toBeVisible();
+  await page.check('#setup-dialog [value="alice"]');
+  await page.click('#btn-setup-rehearse');
   await expect(page.locator('#view-rehearse')).toHaveClass(/active/, { timeout: 3000 });
 
   // Wait for teleprompter to be ready
@@ -418,35 +418,6 @@ test('manual mode never continues on its own, Done still works', async ({ page }
 
   await page.click('#btn-done');
   expect(await lineIndex(page)).toBe(1);
-});
-
-test('skipping to the next cue keeps two prompts before the user turn', async ({ page }) => {
-  const compactFixture = {
-    title: 'Cue Test Scene',
-    author: 'Test',
-    language: 'en',
-    characters: [
-      { id: 'alice', name: 'Alice' },
-      { id: 'bob', name: 'Bob' },
-    ],
-    lines: [
-      { character_id: 'bob', text: 'First setup line.' },
-      { character_id: 'bob', text: 'Second setup line.' },
-      { character_id: 'bob', text: 'Third setup line.' },
-      { character_id: 'bob', text: 'First cue line.' },
-      { character_id: 'bob', text: 'Second cue line.' },
-      { character_id: 'alice', text: 'Now it is my turn.' },
-    ],
-  };
-
-  await setupRehearseWithLive(page, compactFixture);
-  await page.evaluate(() => window.__TT_TEST__.compactToNextUserTurn(2));
-
-  await expect(page.locator('.compact-note')).toContainText('3 skipped lines');
-  const state = await page.evaluate(() => window.__TT_TEST__.getState());
-  expect(state.lineIndex).toBe(3);
-  await expect(page.locator('#scene-inner .line.active')).toHaveAttribute('data-idx', '3');
-  await expect(page.locator('#scene-inner .line.active .who')).toContainText('Bob');
 });
 
 test('interrupted event flushes audio playback', async ({ page }) => {

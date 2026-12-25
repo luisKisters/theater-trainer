@@ -26,6 +26,20 @@ const SCRIPT_SCHEMA = {
         required: ['character_id', 'text'],
       },
     },
+    scenes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          title: { type: 'string' },
+          summary: { type: 'string' },
+          startLine: { type: 'integer' },
+          endLine: { type: 'integer' },
+        },
+        required: ['id', 'title', 'summary', 'startLine', 'endLine'],
+      },
+    },
   },
   required: ['title', 'language', 'characters', 'lines'],
 };
@@ -37,6 +51,7 @@ Return JSON with:
 - language: ISO 639-1 code (e.g. "en", "de")
 - characters: array of every speaking character, each with id (snake_case, stable identifier) and name
 - lines: every dialogue line in order, each with character_id and the exact spoken text
+- scenes: only if the text has clear scene or act headings, otherwise leave it out. Each scene has id (snake_case), title (the heading), summary (one sentence in the language of the script), and startLine and endLine: the positions of its first and last line in "lines", counted from 0, both included
 
 Omit stage directions. Keep dialogue exactly as written.`;
 
@@ -51,13 +66,30 @@ function buildIngestParts({ text, files }) {
   return parts;
 }
 
+function hasValidScenes({ scenes, lines }) {
+  if (!Array.isArray(scenes)) return false;
+  const text = value => typeof value === 'string' && value.trim() !== '';
+  return new Set(scenes.map(scene => scene?.id)).size === scenes.length && scenes.every(scene =>
+    text(scene?.id) && text(scene.title)
+    && Number.isInteger(scene.startLine) && Number.isInteger(scene.endLine)
+    && scene.startLine >= 0 && scene.startLine <= scene.endLine && scene.endLine < lines.length);
+}
+
+/** Wrong scene bounds must not cost the user a parsed script. They only lose the scenes. */
+function dropInvalidScenes(script) {
+  if (!Array.isArray(script?.lines) || script.scenes === undefined || hasValidScenes(script)) return script;
+  const { scenes, ...rest } = script;
+  return rest;
+}
+
 function validateScript(script) {
   if (!script || typeof script !== 'object') return false;
   if (typeof script.title !== 'string' || !script.title.trim()) return false;
   if (typeof script.language !== 'string' || !script.language.trim()) return false;
   if (!Array.isArray(script.characters) || script.characters.length === 0) return false;
   if (!Array.isArray(script.lines) || script.lines.length === 0) return false;
+  if (script.scenes !== undefined && !hasValidScenes(script)) return false;
   return true;
 }
 
-export { SCRIPT_SCHEMA, INGEST_PROMPT, buildIngestParts, validateScript };
+export { SCRIPT_SCHEMA, INGEST_PROMPT, buildIngestParts, validateScript, dropInvalidScenes };

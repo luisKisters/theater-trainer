@@ -176,7 +176,7 @@ s.wrong {
 
 .line.mine.context .body { color: #9a9a9a; font-size: 18px; }
 .line.mine.context .w.said { color: #cfcfcf; }
-.compact-note {
+.skip-note {
   border-left: 2px solid var(--amber);
   color: var(--hint);
   font-size: 13px;
@@ -383,33 +383,21 @@ details > summary { cursor: pointer; }
 .add-status.error { color: var(--miss); border: 1px solid #5c2420; }
 .add-status.processing { color: var(--amber); border: 1px solid #5c3e00; }
 
-/* ---- role picker dialog ---- */
-.dialog {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.82);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 200;
-}
-.dialog.hidden { display: none; }
-.dialog-content {
+/* ---- rehearsal setup dialog ---- */
+#setup-dialog::backdrop { background: rgba(0, 0, 0, 0.82); }
+#setup-dialog {
+  color: inherit;
   background: var(--panel);
   border: 1px solid #2a2a2a;
   border-radius: 16px;
   padding: 28px;
-  width: min(90vw, 400px);
-  max-height: 80vh;
+  width: min(92vw, 440px);
+  max-height: 88dvh;
   overflow-y: auto;
 }
-.role-btn {
-  display: block;
-  width: 100%;
-  text-align: left;
-  margin-bottom: 8px;
-  font-size: 15px;
-}
+#setup-dialog h2 { margin: 0 0 20px; }
+#setup-dialog .choice:has(:disabled) { color: var(--context); }
+.dialog-actions { display: flex; gap: 10px; }
 
 /* ---- rehearse view: fill main-content with own flex layout ---- */
 #view-rehearse.active {

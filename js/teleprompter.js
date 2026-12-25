@@ -55,7 +55,7 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
   let liveProgress = null;
   let latestLiveLastMatchedIndex = -1;
   const lineHistory = new Map(); // lineIndex → wordStates, persists corrections in context
-  const compactNotes = new Map(); // lineIndex → summary of skipped context
+  const notes = options.notes ?? new Map(); // lineIndex → note above that line
 
   function isUserLine(line) {
     return line.character_id === userRoleId;
@@ -128,6 +128,10 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
       .join(' ');
   }
 
+  function renderNote(idx) {
+    return notes.has(idx) ? `<div class="skip-note">${escHtml(notes.get(idx))}</div>` : '';
+  }
+
   function render() {
     const html = lines.map((line, idx) => {
       let body;
@@ -139,15 +143,14 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
         body = renderFutureLine(line);
       }
       const isDone = idx === lineIndex && !isUserLine(line) && partnerWords >= tokenize(line.text).length;
-      const note = compactNotes.get(idx);
-      return `${note ? `<div class="compact-note" data-idx="${idx}">${escHtml(note)}</div>` : ''}<div class="${lineClasses(idx)}${isDone ? ' done' : ''}" data-idx="${idx}">
+      return `${renderNote(idx)}<div class="${lineClasses(idx)}${isDone ? ' done' : ''}" data-idx="${idx}">
         <div class="who">${escHtml(characterName(line))}</div>
         <div class="body">${body}</div>
         ${idx === lineIndex && isUserLine(line) && !turnFinalized ? `<div id="live-transcript" class="live-transcript" aria-live="polite">Heard: ${escHtml(liveTranscript)}</div>` : ''}
       </div>`;
     }).join('');
 
-    containerEl.innerHTML = html;
+    containerEl.innerHTML = html + renderNote(lines.length);
 
     const activeEl = containerEl.querySelector('.active') || containerEl.lastElementChild;
     if (activeEl) activeEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -289,24 +292,6 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
         resetLineState();
         render();
       }
-    },
-
-    /** Skip ahead to the cue just before the next user line, keeping two prompt lines visible. */
-    compactToNextUserTurn(promptLines = 2) {
-      const nextUserIndex = lines.findIndex((line, idx) => idx > lineIndex && isUserLine(line));
-      if (nextUserIndex < 0) return null;
-
-      const startIndex = Math.max(0, nextUserIndex - promptLines);
-      const skipped = lines.slice(lineIndex, startIndex);
-      if (skipped.length === 0) return null;
-
-      const speakerNames = [...new Set(skipped.map(characterName))].join(', ');
-      const summary = `${skipped.length} skipped line${skipped.length === 1 ? '' : 's'} from ${speakerNames || 'earlier speakers'} before your cue.`;
-      lineIndex = startIndex;
-      compactNotes.set(lineIndex, summary);
-      resetLineState();
-      render();
-      return { startLineIndex: lineIndex, skippedLines: skipped.length, summary };
     },
 
     /** Go back to the previous line. */
