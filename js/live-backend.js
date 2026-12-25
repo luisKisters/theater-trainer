@@ -31,15 +31,15 @@ export function buildSystemPrompt(script, userRoleId, options = {}) {
 Script: "${script.title}"${script.author ? ` by ${script.author}` : ''}
 
 The human plays ${userChar?.name || userRoleId}. You perform all other characters: ${otherChars.map(c => c.name).join(', ')}.
-${startLineIndex > 0 ? `\nEarlier lines have been compacted and should not be spoken. Start from script line ${startLineIndex + 1}.` : ''}
-${options.summary ? `\nCompact context: ${options.summary}` : ''}
+${startLineIndex > 0 ? `\nThe rehearsal starts at script line ${startLineIndex + 1}. Do not speak earlier lines.` : ''}
 
 Script from the rehearsal start:
 ${scriptText}
 
 Rules:
 - Speak ONLY the lines belonging to your characters (never ${userChar?.name || userRoleId}'s lines).
-- Wait for the human actor to finish their lines before speaking yours.
+- Speak only when you receive a message that starts with CUE. It contains the exact lines to perform.
+- Between cues the actor speaks, thinks, or pauses. Stay silent, even during a long pause.
 - NEVER correct the human verbally — even if they say something wrong, continue with your next line.
 - Be expressive and theatrical. Follow the script exactly; do not improvise.`;
 }

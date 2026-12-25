@@ -5,7 +5,9 @@ const DEFAULTS = {
   liveModel: 'gemini-3.1-flash-live-preview',
   textModel: 'gemini-flash-latest',
   voice: 'Puck',
-  waitMs: 3500,
+  waitMs: 3500, // microphone pause tolerance (VAD), not the reply timing
+  autoContinue: true,
+  autoContinueDelayMs: 2000,
   showCorrections: true,
   currentScriptId: null,
 };

@@ -168,6 +168,12 @@ s.wrong {
   margin-left: 5px;
 }
 
+.w.missed {
+  text-decoration: underline dashed;
+  text-decoration-color: var(--miss);
+  text-underline-offset: 5px;
+}
+
 .line.mine.context .body { color: #9a9a9a; font-size: 18px; }
 .line.mine.context .w.said { color: #cfcfcf; }
 .compact-note {
@@ -222,6 +228,7 @@ s.wrong {
 .btn:disabled { opacity: .32; cursor: not-allowed; }
 .btn.primary { background: var(--amber); color: #000; border-color: var(--amber); font-weight: 700; }
 .btn.accent { border-color: var(--amber); color: var(--amber); }
+.btn.quiet { background: none; border-color: transparent; color: var(--context); padding: 8px 10px; }
 .btn.ok { border-color: #1f5c39; }
 .btn.bad { border-color: #5c2420; }
 .btn .k {
@@ -234,6 +241,8 @@ s.wrong {
 .spacer { flex: 1 1 auto; }
 .handle { display: none; }
 
+.controls-secondary { flex: 1 0 100%; display: flex; align-items: center; gap: 4px; }
+
 /* ---- status indicator ---- */
 .status {
   font-size: 12px;
@@ -244,6 +253,7 @@ s.wrong {
   align-items: center;
   gap: 8px;
 }
+#turn-state { flex: 1 0 100%; }
 .status .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--context); }
 .status.you .dot { background: var(--amber); box-shadow: 0 0 0 4px #ffb00022; }
 .status.you { color: var(--amber); }
@@ -276,6 +286,9 @@ s.wrong {
 .form-input:focus { border-color: var(--amber); }
 .form-input::placeholder { color: var(--context); }
 
+.choice-group { border: 0; padding: 0; margin-inline: 0; }
+.choice { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 14px; }
+details > summary { cursor: pointer; }
 .form-note {
   font-size: 12px;
   color: var(--context);
@@ -346,14 +359,15 @@ s.wrong {
     margin: 0 auto 12px;
   }
   .controls-inner { gap: 8px; }
-  .spacer { display: none; }
   .btn { justify-content: center; }
   .nav-tabs { gap: 2px; }
   .nav-tab { padding: 6px 10px; font-size: 12px; }
   .line.mine.active .body { font-size: 25px; }
   .line.partner.active .body { font-size: 21px; }
   .scene { padding: 5vh 16px 4vh; }
-  #btn-reveal-word { order: 0; flex: 0 0 100%; padding: 17px; font-size: 17px; }
+  #btn-reveal-word { flex: 1 1 60%; padding: 17px; font-size: 17px; }
+  #btn-done { flex: 1 1 25%; padding: 17px; font-size: 17px; }
+  #btn-start, #btn-pause { flex: 1 1 40%; }
 }
 
 /* ---- add status ---- */

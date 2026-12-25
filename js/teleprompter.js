@@ -1,5 +1,4 @@
-import { alignWords } from './match.js';
-import { analyzeLineProgress } from './line-progress.js';
+import { analyzeLineProgress, normalizeToken } from './line-progress.js';
 
 function escHtml(str) {
   return String(str)
@@ -13,25 +12,18 @@ function tokenize(str) {
   return str.trim().split(/\s+/).filter(w => w.length > 0);
 }
 
-function wordsMatchLoose(a, b) {
-  return a.toLowerCase()
-    .replace(/[.,!?;:'"()\-—…«»„"‘’“”]/g, '')
-    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
-    .trim() === b.toLowerCase()
-    .replace(/[.,!?;:'"()\-—…«»„"‘’“”]/g, '')
-    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
-    .trim();
-}
+/** How far ahead to look when the partner's transcript skips or mishears a word. */
+const PARTNER_LOOKAHEAD = 3;
 
-function matchedPrefixLength(expected, spoken) {
-  const exp = tokenize(expected);
-  const spk = tokenize(spoken);
-  let matched = 0;
-  for (const word of spk) {
-    if (matched >= exp.length) break;
-    if (wordsMatchLoose(exp[matched], word)) matched++;
+/** Number of expected words that the partner has reached. */
+function spokenPrefixLength(expectedWords, spoken) {
+  const expected = expectedWords.map(normalizeToken);
+  let reached = 0;
+  for (const word of tokenize(spoken).map(normalizeToken)) {
+    const ahead = expected.slice(reached, reached + PARTNER_LOOKAHEAD).indexOf(word);
+    if (word && ahead >= 0) reached += ahead + 1;
   }
-  return matched;
+  return reached;
 }
 
 function hiddenDashes(word) {
@@ -85,14 +77,18 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
     return `line ${role} ${pos}`;
   }
 
+  function renderAligned(aligned) {
+    return aligned.map(({ word, spoken, matched }) => {
+      if (matched || options.showCorrections === false) return `<span class="w said">${escHtml(word)}</span>`;
+      if (spoken) return `<s class="wrong">${escHtml(spoken)}</s><span class="fix">${escHtml(word)}</span>`;
+      return `<span class="w missed">${escHtml(word)}</span>`;
+    }).join(' ');
+  }
+
   function renderUserActiveLine(line) {
     const words = tokenize(line.text);
     if (turnFinalized && wordStates.length > 0) {
-      return wordStates.map(({ word, spoken, matched }) => {
-        if (matched) return `<span class="w said">${escHtml(word)}</span>`;
-        if (spoken) return `<s class="wrong">${escHtml(spoken)}</s><span class="fix">${escHtml(word)}</span>`;
-        return `<span class="w said">${escHtml(word)}</span>`;
-      }).join(' ');
+      return renderAligned(wordStates);
     }
 
     const liveMatched = new Set(
@@ -119,11 +115,7 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
     if (isUserLine(line)) {
       const hist = lineHistory.get(idx);
       if (hist && hist.length > 0) {
-        return hist.map(({ word, spoken, matched }) => {
-          if (matched) return `<span class="w said">${escHtml(word)}</span>`;
-          if (spoken) return `<s class="wrong">${escHtml(spoken)}</s><span class="fix">${escHtml(word)}</span>`;
-          return `<span class="w said">${escHtml(word)}</span>`;
-        }).join(' ');
+        return renderAligned(hist);
       }
       return tokenize(line.text).map(w => `<span class="w said">${escHtml(w)}</span>`).join(' ');
     }
@@ -157,7 +149,7 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
 
     containerEl.innerHTML = html;
 
-    const activeEl = containerEl.querySelector('.active');
+    const activeEl = containerEl.querySelector('.active') || containerEl.lastElementChild;
     if (activeEl) activeEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
     options.onStateChange?.(controller.getState());
   }
@@ -197,11 +189,37 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
       if (partnerWords < words.length) { partnerWords++; render(); }
     },
 
-    /** Reveal partner progress by matching the model transcript against the current script line. */
-    streamPartnerText(text) {
-      const line = currentLine();
-      if (!line || isUserLine(line)) return;
-      partnerWords = Math.max(partnerWords, matchedPrefixLength(line.text, text));
+    /** The consecutive partner lines from the current line on. */
+    getPartnerBlock() {
+      const block = [];
+      for (let idx = lineIndex; idx < lines.length && !isUserLine(lines[idx]); idx++) {
+        block.push({ name: characterName(lines[idx]), text: lines[idx].text });
+      }
+      return block;
+    },
+
+    /**
+     * Follow the partner's transcript through the partner lines that start at `fromLine`.
+     * `text` is everything the partner has said since then. Never moves backwards.
+     */
+    streamPartnerText(text, fromLine = lineIndex) {
+      const active = currentLine();
+      if (!active || isUserLine(active)) return;
+      const block = [];
+      for (let idx = fromLine; idx < lines.length && !isUserLine(lines[idx]); idx++) {
+        block.push(tokenize(lines[idx].text));
+      }
+      let rest = spokenPrefixLength(block.flat(), text);
+      let idx = fromLine;
+      while (idx - fromLine < block.length - 1 && rest > block[idx - fromLine].length) {
+        rest -= block[idx - fromLine].length;
+        idx++;
+      }
+      if (idx > lineIndex) {
+        lineIndex = idx;
+        resetLineState();
+      }
+      if (idx === lineIndex) partnerWords = Math.max(partnerWords, rest);
       render();
     },
 
@@ -219,6 +237,13 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
       return liveProgress;
     },
 
+    /** Move past the current partner lines, to the next user line or the end of the scene. */
+    finishPartnerBlock() {
+      while (currentLine() && !isUserLine(currentLine())) lineIndex++;
+      resetLineState();
+      render();
+    },
+
     /** Called when the partner finishes speaking. Updates display, does not auto-advance. */
     partnerTurnComplete() {
       const line = currentLine();
@@ -234,9 +259,10 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
     finalizeTurn(spokenText) {
       const line = currentLine();
       if (!line || !isUserLine(line)) return;
-      const { aligned } = alignWords(line.text, spokenText);
-      wordStates = aligned;
-      lineHistory.set(lineIndex, aligned); // persist so corrections show in context
+      const { aligned, transcriptWords } = analyzeLineProgress(line.text, spokenText);
+      // Nothing heard says nothing about the actor, so there is nothing to correct.
+      wordStates = transcriptWords.length > 0 ? aligned : [];
+      lineHistory.set(lineIndex, wordStates); // persist so corrections show in context
       turnFinalized = true;
       wordPtr = tokenize(line.text).length;
       revealedTo = wordPtr;
@@ -245,9 +271,20 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
       render();
     },
 
-    /** Advance to the next line. */
+    /**
+     * End the current user line with what was heard so far. Without `force` this only
+     * works once the transcript matches the end of the line. Does not auto-advance.
+     */
+    finalizeCurrentUserLine({ force = false } = {}) {
+      if (!controller.isUserTurn() || turnFinalized) return false;
+      if (!force && !liveProgress?.isLikelyDone) return false;
+      controller.finalizeTurn(liveTranscript);
+      return true;
+    },
+
+    /** Advance to the next line. After the last line the scene is done. */
     nextLine() {
-      if (lineIndex < lines.length - 1) {
+      if (lineIndex < lines.length) {
         lineIndex++;
         resetLineState();
         render();
@@ -298,6 +335,21 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
     /** True when all lines have been completed. */
     isDone() {
       return lineIndex >= lines.length;
+    },
+
+    getCurrentLine: currentLine,
+
+    getTurnState() {
+      if (controller.isDone()) return 'scene_done';
+      if (!controller.isUserTurn()) return 'partner_speaking';
+      if (turnFinalized) return 'user_done';
+      if (liveProgress?.isLikelyDone) return 'user_likely_done';
+      return liveProgress?.transcriptWords.length > 0 ? 'user_speaking' : 'user_idle';
+    },
+
+    /** The partner may only speak on its own lines. */
+    canPartnerSpeak() {
+      return controller.getTurnState() === 'partner_speaking';
     },
 
     /** Returns internal state snapshot for testing. */

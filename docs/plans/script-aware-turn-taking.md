@@ -348,23 +348,23 @@ intact.
 
 ### Task 4: Add Done Button And Clearer Rehearsal Controls
 
-- [ ] Add Done button with id `#btn-done`.
-- [ ] Add `#turn-state-label` for the current turn state.
-- [ ] Make primary controls during user turn: Reveal, Done, Pause.
-- [ ] Move previous line, next line, and Library to secondary visual styling.
-- [ ] Remove Compact to cue from the rehearsal toolbar.
-- [ ] Keep underlying compact logic available for later setup flow work.
-- [ ] Add `finalizeCurrentUserLine({ force })` to teleprompter controller.
-- [ ] Wire Done to forced finalization.
-- [ ] Ensure Done works with empty, partial, and complete transcripts.
-- [ ] Update `tests/e2e/rehearse.spec.js`.
-- [ ] Test Done is visible and enabled on user turns after Start.
-- [ ] Test Done finalizes and advances to partner line.
-- [ ] Test Done with no transcript does not crash.
-- [ ] Test partial transcript finalization shows missing or wrong corrections.
-- [ ] Test Compact to cue is no longer visible in the rehearsal toolbar.
-- [ ] Run `npx playwright test tests/e2e/rehearse.spec.js`.
-- [ ] Run `bash scripts/local-validate.sh`.
+- [x] Add Done button with id `#btn-done`.
+- [x] Add `#turn-state-label` for the current turn state.
+- [x] Make primary controls during user turn: Reveal, Done, Pause.
+- [x] Move previous line, next line, and Library to secondary visual styling.
+- [x] Remove Compact to cue from the rehearsal toolbar.
+- [x] Keep underlying compact logic available for later setup flow work.
+- [x] Add `finalizeCurrentUserLine({ force })` to teleprompter controller.
+- [x] Wire Done to forced finalization.
+- [x] Ensure Done works with empty, partial, and complete transcripts.
+- [x] Update `tests/e2e/rehearse.spec.js`.
+- [x] Test Done is visible and enabled on user turns after Start.
+- [x] Test Done finalizes and advances to partner line.
+- [x] Test Done with no transcript does not crash.
+- [x] Test partial transcript finalization shows missing or wrong corrections.
+- [x] Test Compact to cue is no longer visible in the rehearsal toolbar.
+- [x] Run `npx playwright test tests/e2e/rehearse.spec.js`.
+- [x] Run `bash scripts/local-validate.sh`.
 
 Acceptance criteria:
 
@@ -374,23 +374,23 @@ functionality internally.
 
 ### Task 5: Gate Partner Output Until User Finalization
 
-- [ ] Update `js/app.js` live rehearsal engine so `inputTranscription` calls `tp.updateLiveTranscript(inputBuf)`.
-- [ ] Remove behavior where `outputTranscription` finalizes the user line.
-- [ ] Remove behavior where `turnComplete` finalizes the user line.
-- [ ] Add `canPartnerSpeak()` checks before accepting partner transcript.
-- [ ] Add `canPartnerSpeak()` checks before playing partner audio.
-- [ ] If partner text arrives early, ignore it and keep current user line active.
-- [ ] If partner audio arrives early, call `audioIO.flush()` and do not play it.
-- [ ] If `turnComplete` arrives early, do not advance.
-- [ ] Keep partner-first start cue behavior from the current implementation.
-- [ ] Update `tests/e2e/rehearse.spec.js`.
-- [ ] Test early `outputTranscription` during unfinished user line is ignored.
-- [ ] Test early audio during unfinished user line is flushed or ignored.
-- [ ] Test early `turnComplete` does not advance.
-- [ ] Test partial transcript does not allow partner output.
-- [ ] Test partner-first scenes still send initial cue.
-- [ ] Run `npx playwright test tests/e2e/rehearse.spec.js`.
-- [ ] Run `bash scripts/local-validate.sh`.
+- [x] Update `js/app.js` live rehearsal engine so `inputTranscription` calls `tp.updateLiveTranscript(inputBuf)`.
+- [x] Remove behavior where `outputTranscription` finalizes the user line.
+- [x] Remove behavior where `turnComplete` finalizes the user line.
+- [x] Add `canPartnerSpeak()` checks before accepting partner transcript.
+- [x] Add `canPartnerSpeak()` checks before playing partner audio.
+- [x] If partner text arrives early, ignore it and keep current user line active.
+- [x] If partner audio arrives early, call `audioIO.flush()` and do not play it.
+- [x] If `turnComplete` arrives early, do not advance.
+- [x] Keep partner-first start cue behavior from the current implementation.
+- [x] Update `tests/e2e/rehearse.spec.js`.
+- [x] Test early `outputTranscription` during unfinished user line is ignored.
+- [x] Test early audio during unfinished user line is flushed or ignored.
+- [x] Test early `turnComplete` does not advance.
+- [x] Test partial transcript does not allow partner output.
+- [x] Test partner-first scenes still send initial cue.
+- [x] Run `npx playwright test tests/e2e/rehearse.spec.js`.
+- [x] Run `bash scripts/local-validate.sh`.
 
 Acceptance criteria:
 
@@ -399,23 +399,23 @@ state, not VAD, controls partner output. Partner-first scenes still work.
 
 ### Task 6: Implement Match-Based Auto Continue
 
-- [ ] Add auto-continue timer state in `js/app.js`.
-- [ ] When `analyzeLineProgress().isLikelyDone` becomes true, set turn phase to `user_likely_done`.
-- [ ] Start a 2000 ms timer after likely-done.
-- [ ] Restart timer if meaningful matched progress changes before the timer fires.
-- [ ] On timer fire, call the same finalization path as Done.
-- [ ] If `manualTurnMode` is true, do not start the auto timer.
-- [ ] Make Done bypass the timer.
-- [ ] Update visible turn state text during `user_likely_done`.
-- [ ] Update `tests/e2e/rehearse.spec.js`.
-- [ ] Use deterministic mocked transcript events.
-- [ ] Test final words start likely-done timer.
-- [ ] Test line finalizes after 2000 ms.
-- [ ] Test additional matched transcript before 2000 ms restarts timer.
-- [ ] Test manual mode prevents auto finalization.
-- [ ] Test Done works in manual mode.
-- [ ] Run `npx playwright test tests/e2e/rehearse.spec.js`.
-- [ ] Run `bash scripts/local-validate.sh`.
+- [x] Add auto-continue timer state in `js/app.js`.
+- [x] When `analyzeLineProgress().isLikelyDone` becomes true, set turn phase to `user_likely_done`.
+- [x] Start a 2000 ms timer after likely-done.
+- [x] Restart timer if meaningful matched progress changes before the timer fires.
+- [x] On timer fire, call the same finalization path as Done.
+- [x] If `manualTurnMode` is true, do not start the auto timer.
+- [x] Make Done bypass the timer.
+- [x] Update visible turn state text during `user_likely_done`.
+- [x] Update `tests/e2e/rehearse.spec.js`.
+- [x] Use deterministic mocked transcript events.
+- [x] Test final words start likely-done timer.
+- [x] Test line finalizes after 2000 ms.
+- [x] Test additional matched transcript before 2000 ms restarts timer.
+- [x] Test manual mode prevents auto finalization.
+- [x] Test Done works in manual mode.
+- [x] Run `npx playwright test tests/e2e/rehearse.spec.js`.
+- [x] Run `bash scripts/local-validate.sh`.
 
 Acceptance criteria:
 
@@ -424,21 +424,21 @@ finish the user's line. Done remains the reliable fallback.
 
 ### Task 7: Update Settings For Script-Aware Turn Taking
 
-- [ ] Add store defaults `autoContinue`, `autoContinueDelayMs`, and `manualTurnMode`.
-- [ ] Update `js/store.js` migration behavior for older saved states.
-- [ ] Update Settings UI to show Auto-continue after matched ending.
-- [ ] Add delay selector with values 1000 ms, 2000 ms, 3000 ms; default 2000 ms.
-- [ ] Add Manual only setting.
-- [ ] Demote or rename old VAD wait slider so it is not presented as reply timing.
-- [ ] Update `js/turn-config.js` so VAD remains conservative and is not treated as primary turn completion.
-- [ ] Update `tests/unit/store.test.js`.
-- [ ] Update `tests/unit/turn-config.test.js`.
-- [ ] Update `tests/e2e/settings.spec.js`.
-- [ ] Test new defaults.
-- [ ] Test migration from old localStorage state.
-- [ ] Test settings persist after reload.
-- [ ] Test manual mode blocks auto-continue but not Done.
-- [ ] Run `bash scripts/local-validate.sh`.
+- [x] Add store defaults `autoContinue` and `autoContinueDelayMs`. Manual only is `autoContinue: false`, so the two settings cannot contradict each other.
+- [x] Update `js/store.js` migration behavior for older saved states.
+- [x] Update Settings UI to show Auto-continue after matched ending.
+- [x] Add delay selector with values 1000 ms, 2000 ms, 3000 ms; default 2000 ms.
+- [x] Add Manual only setting.
+- [x] Demote or rename old VAD wait slider so it is not presented as reply timing.
+- [x] Update `js/turn-config.js` so VAD remains conservative and is not treated as primary turn completion.
+- [x] Update `tests/unit/store.test.js`.
+- [x] Update `tests/unit/turn-config.test.js`.
+- [x] Update `tests/e2e/settings.spec.js`.
+- [x] Test new defaults.
+- [x] Test migration from old localStorage state.
+- [x] Test settings persist after reload.
+- [x] Test manual mode blocks auto-continue but not Done.
+- [x] Run `bash scripts/local-validate.sh`.
 
 Acceptance criteria:
 
