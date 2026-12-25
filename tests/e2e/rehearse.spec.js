@@ -224,6 +224,17 @@ test('Wrong word from user shows deterministic strike+box correction', async ({ 
   await expect(contextBody.locator('.fix')).toContainText('today');
 });
 
+test('words that arrive after Done are no longer marked as missed', async ({ page }) => {
+  await setupRehearseWithLive(page);
+  await page.click('#btn-start');
+  await emit(page, ['InputTranscription', 'Hello Bob how are']);
+  await page.click('#btn-done');
+  const context = page.locator('#scene-inner .line.mine.context .body');
+  await expect(context.locator('.missed')).toHaveCount(2);
+  await emit(page, ['InputTranscription', ' you today.']);
+  await expect(context.locator('.missed')).toHaveCount(0);
+});
+
 test('corrections stay hidden when they are switched off in Settings', async ({ page }) => {
   await setTurnMode(page, { showCorrections: false });
   await setupRehearseWithLive(page);
