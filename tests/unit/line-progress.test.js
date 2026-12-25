@@ -143,3 +143,27 @@ test('wrong final words do not complete the line', () => {
   assert.equal(result.finalWordsMatched, 0);
   assert.equal(result.isLikelyDone, false);
 });
+
+test('a filler word that the script contains counts as spoken', () => {
+  const result = analyzeLineProgress('Let me think.', 'um let me think');
+
+  assert.deepEqual(result.transcriptWords, ['let', 'me', 'think']);
+  assert.equal(result.isLikelyDone, true);
+});
+
+test('a trailing dash does not keep the line open', () => {
+  const result = analyzeLineProgress(
+    'Ich lege meinen Browning gern zur Seite, falls Sie auch Ihren Colt –',
+    'Ich lege meinen Browning gern zur Seite falls Sie auch Ihren Colt',
+  );
+
+  assert.equal(result.matchedRatio, 1);
+  assert.equal(result.isLikelyDone, true);
+});
+
+test('a dash before unspoken words stays open', () => {
+  const result = analyzeLineProgress('— bewegen, Ihr Land aufzusuchen.', '');
+
+  assert.equal(result.matchedCount, 0);
+  assert.equal(result.isLikelyDone, false);
+});

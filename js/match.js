@@ -5,11 +5,15 @@ function tokenize(str) {
 function normalize(word) {
   return word
     .toLowerCase()
-    .replace(/[.,!?;:'"()\-—…«»„"‘’“”]/g, '')
+    .replace(/[^\p{Letter}\p{Number}]/gu, '')
     .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
     .replace(/[éèê]/g, 'e').replace(/[àâ]/g, 'a').replace(/[ïî]/g, 'i')
-    .replace(/[ùû]/g, 'u').replace(/ç/g, 'c')
-    .trim();
+    .replace(/[ùû]/g, 'u').replace(/ç/g, 'c');
+}
+
+/** A dash or a lone question mark. Nobody speaks it, so it can never be heard. */
+function isSilent(word) {
+  return normalize(word) === '';
 }
 
 function editDistance(a, b) {
@@ -44,7 +48,7 @@ function wordsMatch(a, b) {
  */
 export function alignWords(expected, spoken) {
   const exp = tokenize(expected);
-  const spk = tokenize(spoken);
+  const spk = tokenize(spoken).filter(w => !isSilent(w));
 
   if (exp.length === 0) return { aligned: [], matchedRatio: 1 };
   if (spk.length === 0) {
@@ -82,19 +86,16 @@ export function alignWords(expected, spoken) {
     }
   }
 
-  // Pair remaining unmatched exp words with unmatched spk words (substitutions)
-  const unmatchedExp = [];
-  const unmatchedSpk = [];
-  for (let i = 0; i < m; i++) {
-    if (!expMatchedBy.has(i)) unmatchedExp.push(i);
-  }
-  for (let j = 0; j < n; j++) {
-    if (!spkMatched.has(j)) unmatchedSpk.push(j);
-  }
-
+  // Pair a missed word with a wrong one (substitution) only if both sit between the
+  // same two matched words. Otherwise a skipped beginning would take the wrong ending.
   const expSubstBy = new Map();
-  for (let k = 0; k < Math.min(unmatchedExp.length, unmatchedSpk.length); k++) {
-    expSubstBy.set(unmatchedExp[k], unmatchedSpk[k]);
+  let nextSpk = 0;
+  for (let i = 0; i < m; i++) {
+    if (expMatchedBy.has(i)) {
+      nextSpk = expMatchedBy.get(i) + 1;
+    } else if (!isSilent(exp[i]) && nextSpk < n && !spkMatched.has(nextSpk)) {
+      expSubstBy.set(i, nextSpk++);
+    }
   }
 
   const aligned = exp.map((w, i) => {
@@ -105,6 +106,13 @@ export function alignWords(expected, spoken) {
       return { word: w, spoken: spk[expSubstBy.get(i)], matched: false };
     }
     return { word: w, spoken: null, matched: false };
+  });
+
+  // Silent tokens follow the word before them, or the first word after them.
+  aligned.forEach((entry, i) => {
+    if (!isSilent(entry.word)) return;
+    const neighbour = i > 0 ? aligned[i - 1] : aligned.find(a => !isSilent(a.word));
+    entry.matched = neighbour?.matched ?? true;
   });
 
   const matchedRatio = aligned.filter(a => a.matched).length / m;

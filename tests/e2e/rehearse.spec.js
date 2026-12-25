@@ -147,67 +147,291 @@ test('Pause stops mic and re-enables Start', async ({ page }) => {
   expect(micStarted).toBe(false);
 });
 
+/** Emit backend events in order, for example [['InputTranscription', 'Hello'], ['TurnComplete']]. */
+async function emit(page, ...events) {
+  await page.evaluate((list) => {
+    const lb = window.__TT_BACKENDS__.liveBackend;
+    list.forEach(([name, arg]) => lb[`trigger${name}`](arg));
+  }, events);
+}
+
+const lineIndex = (page) => page.evaluate(() => window.__TT_TEST__.getState().lineIndex);
+const cues = (page) => page.evaluate(() => window.__TT_BACKENDS__.liveBackend.sentTexts);
+const played = (page) => page.evaluate(() => window.__TT_BACKENDS__.audioIO._played);
+
+/** Set the turn-taking mode the way the Settings view stores it. */
+async function setTurnMode(page, settings) {
+  await page.addInitScript((extra) => {
+    const state = JSON.parse(localStorage.getItem('tt_state') || '{}');
+    localStorage.setItem('tt_state', JSON.stringify({ ...state, ...extra }));
+  }, settings);
+}
+
+// ── Done and controls ────────────────────────────────────────────────────────
+
+test('Done is enabled on user turns after Start only', async ({ page }) => {
+  await setupRehearseWithLive(page);
+  await expect(page.locator('#btn-done')).toBeVisible();
+  await expect(page.locator('#btn-done')).toBeDisabled();
+
+  await page.click('#btn-start');
+  await expect(page.locator('#btn-done')).toBeEnabled();
+  await expect(page.locator('#turn-state-label')).toHaveText(/your line/i);
+
+  await page.click('#btn-done');
+  await expect(page.locator('#btn-done')).toBeDisabled();
+  await expect(page.locator('#turn-state-label')).toHaveText(/partner/i);
+});
+
+test('rehearsal controls no longer offer Compact to cue', async ({ page }) => {
+  await setupRehearseWithLive(page);
+  await expect(page.locator('.controls')).not.toContainText(/compact/i);
+});
+
+test('Done without a transcript moves on and cues the partner, with no corrections', async ({ page }) => {
+  await setupRehearseWithLive(page);
+  await page.click('#btn-start');
+  await page.click('#btn-done');
+
+  await expect(page.locator('#scene-inner .line.partner.active')).toBeVisible();
+  const context = page.locator('#scene-inner .line.mine.context .body');
+  await expect(context).toHaveText('Hello Bob how are you today.');
+  await expect(context.locator('.missed, .wrong, .fix')).toHaveCount(0);
+  const sent = await cues(page);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain('Bob: I am doing well thank you.');
+});
+
+test('Done after a partial transcript marks the missing words', async ({ page }) => {
+  await setupRehearseWithLive(page);
+  await page.click('#btn-start');
+  await emit(page, ['InputTranscription', 'Hello Bob how']);
+  await page.click('#btn-done');
+
+  const context = page.locator('#scene-inner .line.mine.context .body');
+  await expect(context.locator('.missed')).toHaveText(['are', 'you', 'today.']);
+  await expect(context.locator('.w.said')).toHaveText(['Hello', 'Bob', 'how']);
+});
+
 test('Wrong word from user shows deterministic strike+box correction', async ({ page }) => {
   await setupRehearseWithLive(page);
   await page.click('#btn-start');
+  await emit(page, ['InputTranscription', 'Hello Bob how are you tomorrow.']);
+  await page.click('#btn-done');
 
-  // Simulate user saying "tomorrow" instead of "today"
-  await page.evaluate(() => {
-    window.__TT_BACKENDS__.liveBackend.triggerInputTranscription('Hello Bob how are you tomorrow.');
-  });
-
-  // Trigger output transcription — this signals user turn ended and causes finalizeTurn
-  await page.evaluate(() => {
-    window.__TT_BACKENDS__.liveBackend.triggerOutputTranscription('I am doing well thank you.');
-  });
-
-  // After finalizeTurn + nextLine, Alice's line is now in context (lineIndex=1 → Bob active)
-  // The lineHistory stores corrections so they persist in context rendering
   const contextBody = page.locator('#scene-inner .line.mine.context .body');
-  await expect(contextBody.locator('s.wrong')).toBeVisible({ timeout: 3000 });
   await expect(contextBody.locator('s.wrong')).toContainText('tomorrow');
   await expect(contextBody.locator('.fix')).toContainText('today');
 });
 
-test('Partner output transcription streams words into active partner line', async ({ page }) => {
+test('words that arrive after Done are no longer marked as missed', async ({ page }) => {
   await setupRehearseWithLive(page);
   await page.click('#btn-start');
-
-  // User turn
-  await page.evaluate(() => {
-    window.__TT_BACKENDS__.liveBackend.triggerInputTranscription('Hello Bob how are you today.');
-  });
-
-  // Partner output starts → advances to Bob's line and streams words
-  await page.evaluate(() => {
-    window.__TT_BACKENDS__.liveBackend.triggerOutputTranscription('I am doing well thank you.');
-  });
-
-  // Bob's line should now be active
-  await expect(page.locator('#scene-inner .line.partner.active')).toBeVisible({ timeout: 3000 });
-
-  // Partner words should be streaming (at least some visible)
-  const partnerBody = page.locator('#scene-inner .line.partner.active .body');
-  await expect(partnerBody).not.toBeEmpty();
+  await emit(page, ['InputTranscription', 'Hello Bob how are']);
+  await page.click('#btn-done');
+  const context = page.locator('#scene-inner .line.mine.context .body');
+  await expect(context.locator('.missed')).toHaveCount(2);
+  await emit(page, ['InputTranscription', ' you today.']);
+  await expect(context.locator('.missed')).toHaveCount(0);
 });
 
-test('progress bar tracks matched partner transcript against the script', async ({ page }) => {
+test('corrections stay hidden when they are switched off in Settings', async ({ page }) => {
+  await setTurnMode(page, { showCorrections: false });
   await setupRehearseWithLive(page);
   await page.click('#btn-start');
+  await emit(page, ['InputTranscription', 'Hello Bob how are you tomorrow.']);
+  await page.click('#btn-done');
 
-  await page.evaluate(() => {
-    const lb = window.__TT_BACKENDS__.liveBackend;
-    lb.triggerInputTranscription('Hello Bob how are you today.');
-    lb.triggerOutputTranscription('I am doing well thank you.');
-  });
-
-  const state = await page.evaluate(() => window.__TT_TEST__.getState());
-  expect(state.processedWords).toBeGreaterThan(6);
-  await expect(page.locator('#script-progress-label')).toContainText(/\d+%/);
-  await expect(page.locator('#script-progress-fill')).toHaveAttribute('style', /width: [1-9]\d*%/);
+  const contextBody = page.locator('#scene-inner .line.mine.context .body');
+  await expect(contextBody).toHaveText('Hello Bob how are you today.');
+  await expect(contextBody.locator('s.wrong')).toHaveCount(0);
 });
 
-test('compact to cue skips earlier partner-only material and keeps two prompts before user turn', async ({ page }) => {
+// ── The partner waits for the script ─────────────────────────────────────────
+
+test('partner output during an unfinished user line is ignored', async ({ page }) => {
+  await setupRehearseWithLive(page);
+  await page.click('#btn-start');
+  await emit(page,
+    ['InputTranscription', 'Hello Bob'],
+    ['OutputTranscription', 'I am doing well'],
+    ['Audio', 'EARLY'],
+    ['TurnComplete'],
+  );
+
+  expect(await lineIndex(page)).toBe(0);
+  expect(await played(page)).toEqual([]);
+  expect(await cues(page)).toEqual([]);
+  await expect(page.locator('#scene-inner .line.mine.active')).toBeVisible();
+  await expect(page.locator('#live-transcript')).toContainText('Hello Bob');
+});
+
+test('the rest of an early answer stays ignored after Done', async ({ page }) => {
+  await setupRehearseWithLive(page);
+  await page.click('#btn-start');
+  await emit(page, ['OutputTranscription', 'I am doing']);
+  await page.click('#btn-done');
+
+  // Still the old answer: it ends when our cue interrupts it.
+  await emit(page, ['Audio', 'STALE'], ['Interrupted'], ['TurnComplete']);
+  expect(await played(page)).toEqual([]);
+  expect(await lineIndex(page)).toBe(1);
+
+  await emit(page, ['Audio', 'FRESH'], ['OutputTranscription', 'I am doing well thank you.']);
+  expect(await played(page)).toEqual(['FRESH']);
+  await expect(page.locator('#scene-inner .line.partner.active .body')).toHaveText(/I am doing well thank you\./);
+});
+
+test('partner turn streams words, tracks progress, and hands back to the user', async ({ page }) => {
+  await setupRehearseWithLive(page);
+  await page.click('#btn-start');
+  await page.click('#btn-done');
+  // Real chunks are pieces of words with their own spaces.
+  await emit(page, ['OutputTranscription', 'I am do'], ['OutputTranscription', 'ing well'], ['OutputTranscription', ' thank']);
+
+  await expect(page.locator('#scene-inner .line.partner.active .body')).toHaveText('I am doing well thank');
+  await expect(page.locator('#script-progress-label')).toHaveText('65%');
+
+  await emit(page, ['OutputTranscription', ' you.'], ['TurnComplete']);
+  await expect(page.locator('#scene-inner .line.mine.active')).toHaveAttribute('data-idx', '2');
+  await expect(page.locator('#btn-done')).toBeEnabled();
+});
+
+test('consecutive partner lines are cued together and followed line by line', async ({ page }) => {
+  await setupRehearseWithLive(page, {
+    title: 'Three voices', author: 'Test', language: 'en',
+    characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }, { id: 'carol', name: 'Carol' }],
+    lines: [
+      { character_id: 'alice', text: 'Who is there?' },
+      { character_id: 'bob', text: 'Only the wind.' },
+      { character_id: 'carol', text: 'And me, of course.' },
+      { character_id: 'alice', text: 'Come in.' },
+    ],
+  });
+  await page.click('#btn-start');
+  await page.click('#btn-done');
+
+  const sent = await cues(page);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain('Bob: Only the wind.\nCarol: And me, of course.');
+
+  await emit(page, ['OutputTranscription', 'Only the wind.']);
+  expect(await lineIndex(page)).toBe(1);
+  await emit(page, ['OutputTranscription', ' And me']);
+  expect(await lineIndex(page)).toBe(2);
+  await expect(page.locator('#scene-inner .line.partner.active .body')).toHaveText('And me,');
+  await emit(page, ['TurnComplete']);
+  await expect(page.locator('#scene-inner .line.mine.active')).toHaveAttribute('data-idx', '3');
+});
+
+test('the scene ends after the last partner line, and Start begins again', async ({ page }) => {
+  await setupRehearseWithLive(page, {
+    title: 'Short', author: 'Test', language: 'en',
+    characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }],
+    lines: [
+      { character_id: 'alice', text: 'Good night.' },
+      { character_id: 'bob', text: 'Sleep well.' },
+    ],
+  });
+  await page.click('#btn-start');
+  await page.click('#btn-done');
+  await emit(page, ['OutputTranscription', 'Sleep well.'], ['TurnComplete']);
+
+  await expect(page.locator('#turn-state-label')).toHaveText(/end of scene/i);
+  await expect(page.locator('#script-progress-label')).toHaveText('100%');
+  expect(await page.evaluate(() => window.__TT_BACKENDS__.audioIO.micStarted)).toBe(false);
+
+  await page.click('#btn-start');
+  expect(await lineIndex(page)).toBe(0);
+  await expect(page.locator('#btn-done')).toBeEnabled();
+});
+
+test('microphone audio is sent on user lines only', async ({ page }) => {
+  await setupRehearseWithLive(page);
+  await page.evaluate(() => {
+    window.sentAudio = [];
+    window.__TT_BACKENDS__.liveBackend.sendAudio = (chunk) => window.sentAudio.push(chunk);
+  });
+  const speak = (chunk) => page.evaluate(c => window.__TT_BACKENDS__.audioIO._cb(c), chunk);
+  await page.click('#btn-start');
+  await speak('mine');
+  await page.click('#btn-done');
+  await speak('echo of the partner');
+  expect(await page.evaluate(() => window.sentAudio)).toEqual(['mine']);
+});
+
+test('Pause silences the partner, Start cues the same line again', async ({ page }) => {
+  await setupRehearseWithLive(page);
+  await page.click('#btn-start');
+  await page.click('#btn-done');
+  await emit(page, ['Audio', 'ONE']);
+  await page.click('#btn-pause');
+  await emit(page, ['Audio', 'TWO'], ['OutputTranscription', 'I am doing well'], ['TurnComplete']);
+
+  expect(await played(page)).toEqual([]);
+  expect(await lineIndex(page)).toBe(1);
+  await expect(page.locator('#turn-state-label')).toHaveText(/paused/i);
+
+  await page.click('#btn-start');
+  const sent = await cues(page);
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toBe(sent[0]);
+});
+
+test('Next onto a partner line cues it once', async ({ page }) => {
+  await setupRehearseWithLive(page);
+  await page.click('#btn-start');
+  await page.click('#btn-next-line');
+  await expect.poll(() => cues(page)).toHaveLength(1);
+  expect((await cues(page))[0]).toContain('Bob: I am doing well thank you.');
+});
+
+// ── Auto-continue ────────────────────────────────────────────────────────────
+
+test('a matched line ending finishes the line after the delay', async ({ page }) => {
+  await setupRehearseWithLive(page);
+  await page.clock.install();
+  await page.click('#btn-start');
+  await emit(page, ['InputTranscription', 'Hello Bob how are']);
+  await page.clock.runFor(20_000);
+  expect(await lineIndex(page)).toBe(0); // silence alone never ends the line
+  await expect(page.locator('#turn-state-label')).toHaveText(/listening/i);
+
+  await emit(page, ['InputTranscription', ' you today.']);
+  await expect(page.locator('#turn-state-label')).toHaveText(/line complete/i);
+  await page.clock.runFor(1900);
+  expect(await lineIndex(page)).toBe(0);
+  await page.clock.runFor(200);
+  expect(await lineIndex(page)).toBe(1);
+  expect(await cues(page)).toHaveLength(1);
+});
+
+test('words outside the script do not restart the delay', async ({ page }) => {
+  await setupRehearseWithLive(page);
+  await page.clock.install();
+  await page.click('#btn-start');
+  await emit(page, ['InputTranscription', 'Hello Bob how are you today']);
+  await page.clock.runFor(1500);
+  await emit(page, ['InputTranscription', ' um']);
+  await page.clock.runFor(600);
+  expect(await lineIndex(page)).toBe(1);
+});
+
+test('manual mode never continues on its own, Done still works', async ({ page }) => {
+  await setTurnMode(page, { autoContinue: false });
+  await setupRehearseWithLive(page);
+  await page.clock.install();
+  await page.click('#btn-start');
+  await emit(page, ['InputTranscription', 'Hello Bob how are you today.']);
+  await expect(page.locator('#turn-state-label')).toHaveText(/done/i);
+  await page.clock.runFor(20_000);
+  expect(await lineIndex(page)).toBe(0);
+
+  await page.click('#btn-done');
+  expect(await lineIndex(page)).toBe(1);
+});
+
+test('skipping to the next cue keeps two prompts before the user turn', async ({ page }) => {
   const compactFixture = {
     title: 'Cue Test Scene',
     author: 'Test',
@@ -227,35 +451,13 @@ test('compact to cue skips earlier partner-only material and keeps two prompts b
   };
 
   await setupRehearseWithLive(page, compactFixture);
-  await page.click('#btn-compact');
+  await page.evaluate(() => window.__TT_TEST__.compactToNextUserTurn(2));
 
   await expect(page.locator('.compact-note')).toContainText('3 skipped lines');
   const state = await page.evaluate(() => window.__TT_TEST__.getState());
   expect(state.lineIndex).toBe(3);
   await expect(page.locator('#scene-inner .line.active')).toHaveAttribute('data-idx', '3');
   await expect(page.locator('#scene-inner .line.active .who')).toContainText('Bob');
-});
-
-test('turnComplete advances to next user line', async ({ page }) => {
-  await setupRehearseWithLive(page);
-  await page.click('#btn-start');
-
-  // User line → AI line → turnComplete
-  await page.evaluate(() => {
-    const lb = window.__TT_BACKENDS__.liveBackend;
-    lb.triggerInputTranscription('Hello Bob how are you today.');
-    lb.triggerOutputTranscription('I am doing well thank you.');
-  });
-
-  // Bob is active; trigger partner turn complete and advance
-  await page.evaluate(() => {
-    window.__TT_BACKENDS__.liveBackend.triggerTurnComplete();
-  });
-
-  // Should now be on Alice's second line (lineIndex=2)
-  await expect(page.locator('#scene-inner .line.mine.active')).toBeVisible({ timeout: 3000 });
-  const state = await page.evaluate(() => window.__TT_TEST__.getState());
-  expect(state.lineIndex).toBe(2);
 });
 
 test('interrupted event flushes audio playback', async ({ page }) => {

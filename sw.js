@@ -1,11 +1,22 @@
-const CACHE = 'tt-shell-v2';
+const CACHE = 'tt-shell-v3';
 const SHELL = [
   '/',
   '/index.html',
   '/styles.css',
   '/js/app.js',
+  '/js/audio-dsp.js',
+  '/js/audio.js',
   '/js/gemini-processor.js',
+  '/js/line-progress.js',
+  '/js/live-backend.js',
+  '/js/match.js',
+  '/js/script-processor.js',
   '/js/script-schema.js',
+  '/js/scripts-store.js',
+  '/js/store.js',
+  '/js/teleprompter.js',
+  '/js/turn-config.js',
+  '/js/turn-engine.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
 ];

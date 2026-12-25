@@ -133,3 +133,8 @@ test('matchedRatio is correct proportion', () => {
   const { matchedRatio } = alignWords('a b c d', 'a b x d');
   assert.equal(matchedRatio, 0.75); // 3 of 4 matched
 });
+
+test('a wrong ending is not paired with a skipped beginning', () => {
+  const { aligned } = alignWords('one two three four five', 'three nine five');
+  assert.deepEqual(aligned.map(a => a.spoken), [null, null, 'three', 'nine', 'five']);
+});

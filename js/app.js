@@ -4,10 +4,13 @@ import { validateScript } from './script-schema.js';
 import { fileToBase64 } from './script-processor.js';
 import { createTeleprompter } from './teleprompter.js';
 import { buildVadConfig } from './turn-config.js';
+import { createTurnEngine } from './turn-engine.js';
 
 const VIEWS = ['library', 'add', 'rehearse', 'settings'];
 let _rehearseCleanup = null;
 const DYNAMIC_VIEWS = new Set(['library', 'rehearse', 'settings']);
+
+const AUTO_CONTINUE_DELAYS_MS = [1000, 2000, 3000];
 
 const VOICES = ['Puck', 'Charon', 'Kore', 'Fenrir', 'Aoede', 'Leda', 'Orus', 'Perseus'];
 
@@ -234,8 +237,6 @@ function renderRehearse(el) {
   }
 
   const role = script.characters.find(c => c.id === script.selectedRole);
-  const characterName = (line) => script.characters.find(c => c.id === line.character_id)?.name || line.character_id;
-  const lineBelongsToUser = (line) => line?.character_id === script.selectedRole;
   el.innerHTML = `
     <div class="rehearse-header">
       <h1>${escHtml(script.title)}</h1>
@@ -253,14 +254,17 @@ function renderRehearse(el) {
     <div class="controls">
       <div class="handle"></div>
       <div class="controls-inner">
+        <div class="status" id="turn-state" role="status"><span class="dot"></span><span id="turn-state-label"></span></div>
         <button class="btn primary" id="btn-reveal-word" disabled><span class="k">space</span> Reveal next word</button>
+        <button class="btn primary" id="btn-done" disabled>Done</button>
         <button class="btn accent" id="btn-start">▶ Start</button>
         <button class="btn" id="btn-pause" disabled>⏸ Pause</button>
-        <button class="btn" id="btn-compact">Compact to cue</button>
-        <button class="btn" id="btn-prev-line">← Prev</button>
-        <button class="btn" id="btn-next-line">Next →</button>
-        <div class="spacer"></div>
-        <button class="btn" onclick="location.hash='library'">← Library</button>
+        <div class="controls-secondary">
+          <button class="btn quiet" id="btn-prev-line">← Prev</button>
+          <button class="btn quiet" id="btn-next-line">Next →</button>
+          <div class="spacer"></div>
+          <button class="btn quiet" onclick="location.hash='library'">← Library</button>
+        </div>
       </div>
     </div>
   `;
@@ -273,8 +277,69 @@ function renderRehearse(el) {
     progressFill.style.width = `${pct}%`;
     progressLabel.textContent = `${pct}%`;
   };
-  const tp = createTeleprompter(sceneInner, script, script.selectedRole, { onStateChange: updateProgress });
-  let compactState = null;
+  let tp = null;
+  let backend = null;
+  let audioIO = null;
+  let engine = null;
+  let backendReady = false;
+  let starting = false;
+  let closed = false; // the actor left this view
+
+  const startBtn = el.querySelector('#btn-start');
+  const pauseBtn = el.querySelector('#btn-pause');
+  const revealBtn = el.querySelector('#btn-reveal-word');
+  const doneBtn = el.querySelector('#btn-done');
+  const turnState = el.querySelector('#turn-state');
+  const turnStateLabel = el.querySelector('#turn-state-label');
+
+  const TURN_LABELS = {
+    user_idle: 'Your line',
+    user_speaking: 'Listening',
+    user_likely_done: state.autoContinue ? 'Line complete, partner next' : 'Line complete, press Done',
+    user_done: 'Line complete',
+    partner_speaking: "Partner's line",
+    scene_done: 'End of scene',
+  };
+
+  function moveLine(move) {
+    move();
+    engine?.lineChanged();
+  }
+
+  function updateControls() {
+    if (!tp) return; // the teleprompter renders once while it is created
+    const running = engine?.isRunning() ?? false;
+    const turn = tp.getTurnState();
+    startBtn.disabled = running || starting;
+    pauseBtn.disabled = !running;
+    revealBtn.disabled = !running;
+    doneBtn.disabled = !running || !tp.isUserTurn();
+    turnStateLabel.textContent = running || turn === 'scene_done' ? TURN_LABELS[turn] : engine ? 'Paused' : 'Not started';
+    turnState.classList.toggle('you', running && tp.isUserTurn());
+    turnState.classList.toggle('partner', running && turn === 'partner_speaking');
+  }
+
+  function closeSession() {
+    audioIO?.stop?.();
+    if (!backendReady) return;
+    backendReady = false;
+    engine.onDisconnected();
+    backend.disconnect();
+  }
+
+  function stopSession() {
+    audioIO?.stopMic?.();
+    if (backendReady) backend.endAudio?.();
+    updateControls();
+  }
+
+  tp = createTeleprompter(sceneInner, script, script.selectedRole, {
+    showCorrections: state.showCorrections,
+    onStateChange: (tpState) => {
+      updateProgress(tpState);
+      updateControls();
+    },
+  });
 
   const onKeyDown = (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
@@ -283,41 +348,19 @@ function renderRehearse(el) {
       tp.peek();
     } else if (e.code === 'ArrowLeft') {
       e.preventDefault();
-      tp.prevLine();
+      moveLine(tp.prevLine);
     } else if (e.code === 'ArrowRight') {
       e.preventDefault();
-      tp.nextLine();
+      moveLine(tp.nextLine);
     }
   };
   document.addEventListener('keydown', onKeyDown);
 
   el.querySelector('#btn-reveal-word').addEventListener('click', () => tp.peek());
-  el.querySelector('#btn-compact').addEventListener('click', () => {
-    if (backendReady) {
-      showToast('Compact before starting the session.', 'err');
-      return;
-    }
-    const result = tp.compactToNextUserTurn(2);
-    if (!result) {
-      showToast('No earlier partner lines to compact before your next cue.', 'err');
-      return;
-    }
-    compactState = result;
-    showToast(result.summary, 'ok');
-  });
-  el.querySelector('#btn-prev-line').addEventListener('click', () => tp.prevLine());
-  el.querySelector('#btn-next-line').addEventListener('click', () => tp.nextLine());
+  el.querySelector('#btn-prev-line').addEventListener('click', () => moveLine(tp.prevLine));
+  el.querySelector('#btn-next-line').addEventListener('click', () => moveLine(tp.nextLine));
 
   // ── Live rehearsal engine ──────────────────────────────────────────────────
-  let backend = null;
-  let audioIO = null;
-  let inputBuf = '';   // accumulated user speech transcript
-  let backendReady = false;
-
-  const startBtn = el.querySelector('#btn-start');
-  const pauseBtn = el.querySelector('#btn-pause');
-  const revealBtn = el.querySelector('#btn-reveal-word');
-
   const noopAudio = {
     async startMic() {},
     stopMic() {},
@@ -325,13 +368,6 @@ function renderRehearse(el) {
     flush() {},
     stop() {},
   };
-
-  function buildPartnerStartCue() {
-    const state = tp.getState();
-    const line = script.lines[state.lineIndex];
-    if (!line || lineBelongsToUser(line)) return '';
-    return `Start the rehearsal now. Speak this current script line exactly once, then stop: ${characterName(line)}: ${line.text}`;
-  }
 
   async function connectBackend() {
     if (backendReady) return;
@@ -349,54 +385,32 @@ function renderRehearse(el) {
       audioIO = new audioMod.AudioIO();
       const systemPrompt = lbMod.buildSystemPrompt(script, script.selectedRole, {
         startLineIndex: tp.getState().lineIndex,
-        summary: compactState?.summary || '',
       });
       const vadConfig = buildVadConfig(state.waitMs);
       await backend.connect({ voice: state.voice, vadConfig, systemPrompt });
     }
 
-    // User speech transcript — buffer chunks until turn ends
-    backend.on('inputTranscription', ({ text }) => {
-      inputBuf += (inputBuf ? ' ' : '') + text;
+    engine = createTurnEngine({
+      tp,
+      sendCue: (text) => backend.sendText(text),
+      audio: audioIO,
+      autoContinue: state.autoContinue,
+      autoContinueDelayMs: state.autoContinueDelayMs,
+      onSceneEnd: stopSession,
+      onPartnerSilent: () => showToast('Your partner did not answer. Press Next to go on.', 'err'),
     });
 
-    // AI response starts: user turn ended → finalize + advance; stream partner words
-    backend.on('outputTranscription', ({ text }) => {
-      if (inputBuf && tp.isUserTurn()) {
-        tp.finalizeTurn(inputBuf);
-        inputBuf = '';
-        tp.nextLine();
-      }
-      tp.streamPartnerText(text);
-    });
-
-    backend.on('audio', ({ data }) => audioIO.play(data));
-
-    // AI turn complete: flush any pending user buffer, mark partner done, advance
-    backend.on('turnComplete', () => {
-      if (inputBuf && tp.isUserTurn()) {
-        tp.finalizeTurn(inputBuf);
-        inputBuf = '';
-      }
-      if (!tp.isUserTurn() && !tp.isDone()) {
-        tp.partnerTurnComplete();
-      }
-      if (!tp.isDone()) {
-        tp.nextLine();
-        while (!tp.isDone() && !tp.isUserTurn()) tp.nextLine();
-      }
-    });
-
-    backend.on('interrupted', () => audioIO.flush());
+    backend.on('inputTranscription', ({ text }) => engine.onUserTranscript(text));
+    backend.on('outputTranscription', ({ text }) => engine.onPartnerTranscript(text));
+    backend.on('audio', ({ data }) => engine.onPartnerAudio(data));
+    backend.on('turnComplete', () => engine.onTurnComplete());
+    backend.on('interrupted', () => engine.onInterrupted());
 
     backend.on('disconnected', () => {
       if (!backendReady) return;
       backendReady = false;
-      audioIO?.stopMic?.();
-      startBtn.disabled = false;
-      pauseBtn.disabled = true;
-      revealBtn.disabled = true;
-      el.querySelector('#btn-compact').disabled = false;
+      engine.onDisconnected();
+      stopSession();
       showToast('Session disconnected. Click Start to reconnect.', 'err');
     });
 
@@ -408,16 +422,20 @@ function renderRehearse(el) {
   }
 
   startBtn.addEventListener('click', async () => {
+    starting = true;
+    updateControls();
     try {
       await connectBackend();
-      await audioIO.startMic((chunk) => backend.sendAudio(chunk));
-      startBtn.disabled = true;
-      pauseBtn.disabled = false;
-      revealBtn.disabled = false;
-      el.querySelector('#btn-compact').disabled = true;
-      const partnerStartCue = buildPartnerStartCue();
-      if (partnerStartCue) backend.sendText?.(partnerStartCue);
+      if (!closed) {
+        await audioIO.startMic((chunk) => {
+          if (engine.isListening()) backend.sendAudio(chunk);
+        });
+      }
+      if (closed) return closeSession();
+      if (!backendReady) return stopSession(); // the session ended while the browser asked for the mic
+      engine.start();
     } catch (err) {
+      if (closed) return closeSession();
       let msg;
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
         msg = 'Microphone permission denied. Allow access in your browser and try again.';
@@ -425,16 +443,20 @@ function renderRehearse(el) {
         msg = `Connection error: ${err.message}`;
       }
       showToast(msg, 'err');
+    } finally {
+      starting = false;
+      updateControls();
     }
   });
 
   pauseBtn.addEventListener('click', () => {
-    audioIO?.stopMic();
-    startBtn.disabled = false;
-    pauseBtn.disabled = true;
-    revealBtn.disabled = true;
-    el.querySelector('#btn-compact').disabled = false;
+    engine.pause();
+    stopSession();
   });
+
+  doneBtn.addEventListener('click', () => engine.done());
+
+  updateControls();
 
   // ── Test seam ──────────────────────────────────────────────────────────────
   window.__TT_TEST__ = {
@@ -451,11 +473,9 @@ function renderRehearse(el) {
   };
 
   _rehearseCleanup = () => {
+    closed = true;
     document.removeEventListener('keydown', onKeyDown);
-    if (backendReady) {
-      audioIO?.stop?.();
-      backend?.disconnect();
-    }
+    closeSession();
     window.__TT_TEST__ = null;
   };
 }
@@ -466,6 +486,9 @@ function renderSettings(el) {
     .map(v => `<option value="${v}"${v === state.voice ? ' selected' : ''}>${v}</option>`)
     .join('');
   const waitSec = (state.waitMs / 1000).toFixed(1);
+  const delayOptions = AUTO_CONTINUE_DELAYS_MS
+    .map(ms => `<option value="${ms}"${ms === state.autoContinueDelayMs ? ' selected' : ''}>${ms / 1000} s</option>`)
+    .join('');
 
   el.innerHTML = `
     <h1>Settings</h1>
@@ -491,13 +514,19 @@ function renderSettings(el) {
       <input class="form-input" type="text" id="text-model" value="${escHtml(state.textModel)}" />
     </div>
 
-    <div class="form-group">
-      <label class="form-label" for="slider-wait">How long it waits before replying</label>
-      <div class="slider-row">
-        <input type="range" id="slider-wait" min="1500" max="6000" step="100" value="${state.waitMs}" />
-        <span class="slider-val" id="wait-display">${waitSec}s</span>
-      </div>
-    </div>
+    <fieldset class="form-group choice-group">
+      <legend class="form-label">When you finish a line</legend>
+      <label class="choice">
+        <input type="radio" name="turn-mode" id="turn-mode-auto" value="auto"${state.autoContinue ? ' checked' : ''} />
+        Automatic: your partner answers after the app hears the end of your line
+      </label>
+      <label class="choice">
+        <input type="radio" name="turn-mode" id="turn-mode-manual" value="manual"${state.autoContinue ? '' : ' checked'} />
+        Manual only: your partner waits until you press Done
+      </label>
+      <label class="form-label" for="auto-continue-delay">Delay before your partner speaks</label>
+      <select class="form-input" id="auto-continue-delay"${state.autoContinue ? '' : ' disabled'}>${delayOptions}</select>
+    </fieldset>
 
     <div class="form-group">
       <label class="form-label" style="display:flex;align-items:center;gap:10px;text-transform:none;letter-spacing:0;font-size:14px;">
@@ -505,6 +534,16 @@ function renderSettings(el) {
         Show word-by-word corrections
       </label>
     </div>
+
+    <details class="form-group">
+      <summary class="form-label">Advanced</summary>
+      <label class="form-label" for="slider-wait">Microphone pause tolerance</label>
+      <div class="slider-row">
+        <input type="range" id="slider-wait" min="1500" max="6000" step="100" value="${state.waitMs}" />
+        <span class="slider-val" id="wait-display">${waitSec}s</span>
+      </div>
+      <p class="form-note">How long you can stay silent before Gemini treats your speech as finished. This never ends your line. A longer value causes fewer early answers, which the app drops but which still count as Gemini usage.</p>
+    </details>
 
     <button class="btn primary" id="btn-save-settings">Save Settings</button>
     <div id="settings-status"></div>
@@ -519,6 +558,12 @@ function renderSettings(el) {
     waitDisplay.textContent = (parseInt(waitSlider.value) / 1000).toFixed(1) + 's';
   });
 
+  const autoRadio = el.querySelector('#turn-mode-auto');
+  const delaySelect = el.querySelector('#auto-continue-delay');
+  el.querySelectorAll('[name="turn-mode"]').forEach(radio => {
+    radio.addEventListener('change', () => { delaySelect.disabled = !autoRadio.checked; });
+  });
+
   el.querySelector('#btn-save-settings').addEventListener('click', () => {
     const newState = {
       ...state,
@@ -527,6 +572,8 @@ function renderSettings(el) {
       liveModel: el.querySelector('#live-model').value.trim(),
       textModel: el.querySelector('#text-model').value.trim(),
       waitMs: parseInt(waitSlider.value, 10),
+      autoContinue: autoRadio.checked,
+      autoContinueDelayMs: parseInt(delaySelect.value, 10),
       showCorrections: el.querySelector('#show-corrections').checked,
     };
     save(newState);
