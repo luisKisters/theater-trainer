@@ -174,6 +174,27 @@ test('late words after Done stay with the ended line when the next line is also 
   assert.equal(line(), 2);
 });
 
+test('the first piece of a word is not lost between two lines of mine', t => {
+  const { engine, tp, log } = setup(t, { script: [['me', 'Good night.'], ['me', 'The end.'], ['bob', 'Hm.']] });
+  engine.start();
+  engine.done();
+  engine.onUserTranscript('T');
+  engine.onUserTranscript('he end.');
+  assert.equal(tp.getState().liveTranscript, 'The end.');
+  assert.deepEqual(log.corrections.at(-1), [0, '']);
+});
+
+test('a wrong late word stays with the ended line', t => {
+  const { engine, tp, log } = setup(t, { script: [['me', 'Good night.'], ['me', 'The end.'], ['bob', 'Hm.']] });
+  engine.start();
+  engine.done();
+  engine.onUserTranscript('Good');
+  engine.onUserTranscript(' day.');
+  engine.onUserTranscript(' The end.');
+  assert.deepEqual(log.corrections.at(-1), [0, 'Good day.']);
+  assert.equal(tp.getState().liveTranscript, ' The end.');
+});
+
 test('a partner that never answers is cued three times, then reported', t => {
   const { engine, log, line } = setup(t);
   engine.start();

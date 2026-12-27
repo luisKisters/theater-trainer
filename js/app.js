@@ -406,6 +406,12 @@ function renderRehearse(el) {
     } catch { /* not allowed, for example in battery saver mode */ }
   }
 
+  /** The browser drops the lock when the actor switches to another app. */
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'visible' && engine?.isRunning()) keepScreenOn();
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
+
   function stopSession() {
     wakeLock?.release();
     wakeLock = null;
@@ -573,6 +579,7 @@ function renderRehearse(el) {
     closed = true;
     document.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('offline', onOffline);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
     closeSession();
     window.__TT_TEST__ = null;
   };

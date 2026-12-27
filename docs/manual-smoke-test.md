@@ -80,10 +80,12 @@ Use a short script with two clear scene headings, for example "Scene 1" and
    Confirm the rehearsal starts 2 lines before your first line, and a note such as
    "Skipped 3 lines from Newton, Möbius" stands where lines are left out.
 8. Open the script again. Select **Only my lines: skip ahead to each cue** and
-   1 cue line. Confirm only your lines and the line before each of them are shown,
+   1 cue line. Click **Rehearse**. Confirm only your lines and the line before each of them are shown,
    with a note at each gap.
-9. Clear **Show a note where lines are skipped**. Confirm the notes are gone.
-10. Click **Cancel** in the dialog. Confirm nothing changes.
+9. Open the script again. Clear **Show a note where lines are skipped** and click
+   **Rehearse**. Confirm the notes are gone.
+10. Open the script again, change a choice and click **Cancel**. Open it once more and
+    confirm the old choice is still selected.
 
 Expected: your lines start hidden (one blank per word); other lines render in gray.
 The choices stay saved for each script after a reload.

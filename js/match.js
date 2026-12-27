@@ -4,8 +4,11 @@ function tokenize(str) {
 
 function normalize(word) {
   return word
+    .normalize('NFC')
     .toLowerCase()
-    .replace(/[^\p{Letter}\p{Number}]/gu, '')
+    // Marks are vowels in some scripts, for example Hindi. Without a letter they are nothing.
+    .replace(/[^\p{Letter}\p{Number}\p{Mark}]/gu, '')
+    .replace(/^\p{Mark}+/u, '')
     .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
     .replace(/[éèê]/g, 'e').replace(/[àâ]/g, 'a').replace(/[ïî]/g, 'i')
     .replace(/[ùû]/g, 'u').replace(/ç/g, 'c');

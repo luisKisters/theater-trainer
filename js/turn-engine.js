@@ -46,7 +46,9 @@ export function createTurnEngine({
   let blockStart = 0;        // first of the consecutive partner lines that were cued
   let partnerText = '';
   let partnerHeard = false;
-  let endedLine = null;      // the user line that just ended: { index, transcript }
+  // The user line that just ended: { index, transcript, loose }. `loose` is the end of the
+  // transcript that matched nothing. It can be the first piece of a word of the next line.
+  let endedLine = null;
   let segmentEnded = false;  // Gemini closed a turn since the last transcript chunk
 
   function stopAutoTimer() {
@@ -108,7 +110,7 @@ export function createTurnEngine({
   function finishUserLine(force) {
     const { lineIndex: index, liveTranscript: transcript } = tp.getState();
     if (!running || !tp.finalizeCurrentUserLine({ force })) return false;
-    endedLine = { index, transcript };
+    endedLine = { index, transcript, loose: '' };
     tp.nextLine();
     beginTurn();
     return true;
@@ -141,6 +143,27 @@ export function createTurnEngine({
     if (before.isComplete) return false;
     const after = tp.matchLine(endedLine.index, endedLine.transcript + text);
     return after.matchedCount - before.matchedCount >= tp.matchLine(lineIndex, text).matchedCount;
+  }
+
+  /** Gives the loose end back to the current line if it completes one of its words. */
+  function takeBackLooseText(text) {
+    const { lineIndex, liveTranscript } = tp.getState();
+    if (!endedLine?.loose || segmentEnded || liveTranscript) return text;
+    const whole = endedLine.loose + text;
+    if (tp.matchLine(lineIndex, whole).matchedCount <= tp.matchLine(lineIndex, text).matchedCount) return text;
+    endedLine.transcript = endedLine.transcript.slice(0, -endedLine.loose.length);
+    endedLine.loose = '';
+    tp.correctPastLine(endedLine.index, endedLine.transcript);
+    return whole;
+  }
+
+  function addToEndedLine(text) {
+    const before = tp.matchLine(endedLine.index, endedLine.transcript).matchedCount;
+    if (segmentEnded) endedLine.loose = '';
+    endedLine.transcript = appendTranscript(endedLine.transcript, text);
+    const matched = tp.matchLine(endedLine.index, endedLine.transcript).matchedCount > before;
+    endedLine.loose = matched ? '' : endedLine.loose + text;
+    tp.correctPastLine(endedLine.index, endedLine.transcript);
   }
 
   /** Audio arrives faster than it plays. Stay on the partner's lines until it ends. */
@@ -189,13 +212,13 @@ export function createTurnEngine({
       beginTurn({ cueDelayMs: NAVIGATION_CUE_DELAY_MS });
     },
 
-    onUserTranscript(text) {
+    onUserTranscript(chunk) {
+      const text = tp.isUserTurn() ? takeBackLooseText(chunk) : chunk;
       if (tp.isUserTurn() && !belongsToEndedLine(text)) {
         const progress = tp.updateLiveTranscript(appendTranscript(tp.getState().liveTranscript, text));
         if (running) watchLineEnding(progress);
       } else if (endedLine) {
-        endedLine.transcript = appendTranscript(endedLine.transcript, text);
-        tp.correctPastLine(endedLine.index, endedLine.transcript);
+        addToEndedLine(text);
       }
     },
 

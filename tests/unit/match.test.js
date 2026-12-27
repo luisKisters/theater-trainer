@@ -134,6 +134,19 @@ test('matchedRatio is correct proportion', () => {
   assert.equal(matchedRatio, 0.75); // 3 of 4 matched
 });
 
+test('vowel signs tell Hindi words apart', () => {
+  assert.equal(alignWords('दिन', 'दान').matchedRatio, 0);
+  assert.equal(alignWords('दिन', 'दिन').matchedRatio, 1);
+});
+
+test('letters with separate accents, as in PDF text, match', () => {
+  assert.equal(alignWords('u\u0308ber', 'über').matchedRatio, 1);
+});
+
+test('an emoji is not a word that must be heard', () => {
+  assert.equal(alignWords('Hallo ❤️', 'Hallo').matchedRatio, 1);
+});
+
 test('a wrong ending is not paired with a skipped beginning', () => {
   const { aligned } = alignWords('one two three four five', 'three nine five');
   assert.deepEqual(aligned.map(a => a.spoken), [null, null, 'three', 'nine', 'five']);
