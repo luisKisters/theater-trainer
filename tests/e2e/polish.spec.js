@@ -68,9 +68,9 @@ async function setupRehearsePolish(page, overrides = {}) {
   await page.click('#btn-process');
   await expect(page.locator('#view-library')).toHaveClass(/active/, { timeout: 5000 });
 
-  await page.click('.btn-open-script');
-  await expect(page.locator('#role-picker-dialog')).toBeVisible();
-  await page.click('[data-role-id="alice"]');
+  await expect(page.locator('#setup-dialog')).toBeVisible();
+  await page.check('#setup-dialog [value="alice"]');
+  await page.click('#btn-setup-rehearse');
   await expect(page.locator('#view-rehearse')).toHaveClass(/active/, { timeout: 3000 });
 }
 
@@ -134,8 +134,9 @@ test('mobile viewport shows bottom-sheet handle and Reveal button', async ({ bro
   await pg.click('#btn-process');
   await expect(pg.locator('#view-library')).toHaveClass(/active/, { timeout: 5000 });
 
-  await pg.click('.btn-open-script');
-  await pg.click('[data-role-id="alice"]');
+  await expect(pg.locator('#setup-dialog')).toBeVisible();
+  await pg.check('#setup-dialog [value="alice"]');
+  await pg.click('#btn-setup-rehearse');
   await expect(pg.locator('#view-rehearse')).toHaveClass(/active/, { timeout: 3000 });
 
   // Handle and Reveal button should be visible on mobile
@@ -179,8 +180,9 @@ test('error toast shown when mic permission is denied', async ({ page }) => {
   await page.click('#btn-process');
   await expect(page.locator('#view-library')).toHaveClass(/active/, { timeout: 5000 });
 
-  await page.click('.btn-open-script');
-  await page.click('[data-role-id="alice"]');
+  await expect(page.locator('#setup-dialog')).toBeVisible();
+  await page.check('#setup-dialog [value="alice"]');
+  await page.click('#btn-setup-rehearse');
   await expect(page.locator('#view-rehearse')).toHaveClass(/active/, { timeout: 3000 });
 
   await page.click('#btn-start');
@@ -221,8 +223,9 @@ test('error toast shown when backend connection fails', async ({ page }) => {
   await page.click('#btn-process');
   await expect(page.locator('#view-library')).toHaveClass(/active/, { timeout: 5000 });
 
-  await page.click('.btn-open-script');
-  await page.click('[data-role-id="alice"]');
+  await expect(page.locator('#setup-dialog')).toBeVisible();
+  await page.check('#setup-dialog [value="alice"]');
+  await page.click('#btn-setup-rehearse');
   await expect(page.locator('#view-rehearse')).toHaveClass(/active/, { timeout: 3000 });
 
   await page.click('#btn-start');

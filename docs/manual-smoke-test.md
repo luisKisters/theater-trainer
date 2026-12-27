@@ -16,10 +16,10 @@ backends) cannot cover these paths — they must be verified here.
 
 ## 1. API key setup
 
-1. Open the app and navigate to **Settings** (gear icon, bottom nav).
+1. Open the app and select the **Settings** tab.
 2. Paste your Gemini API key into the "API Key" field.
-3. Verify the "(stored only in this browser)" note is visible below the field.
-4. Click **Save**. Confirm "Saved" status feedback appears.
+3. Verify the "Stored only in this browser." note is visible below the field.
+4. Click **Save Settings**. Confirm the "Settings saved" message appears.
 5. Reload the page. Re-open Settings and confirm the key is still present.
 
 Expected: key persists across reloads via localStorage; never sent to any server.
@@ -28,7 +28,7 @@ Expected: key persists across reloads via localStorage; never sent to any server
 
 ## 2. Script ingestion — paste text
 
-1. Navigate to **Add** (+ icon).
+1. Select the **Add Script** tab.
 2. Paste a short scene (2–3 characters, 10–15 lines). Example:
 
    ```
@@ -39,16 +39,18 @@ Expected: key persists across reloads via localStorage; never sent to any server
 
 3. Click **Process Script**.
 4. Confirm a spinner or "Processing…" state appears.
-5. Confirm the script title and character list appear in the result.
-6. Confirm the script lands in the **Library** (book icon).
+5. Confirm the "Script added!" message appears.
+6. Confirm the app opens the **Library** tab and the setup dialog lists the
+   characters.
 
-Expected: script appears in Library with correct title, character count, and line count.
+Expected: the script appears in the Library with the correct title, author and line
+count.
 
 ---
 
 ## 3. Script ingestion — PDF upload
 
-1. Navigate to **Add**.
+1. Select the **Add Script** tab.
 2. Click the file upload area and select a PDF (a short play excerpt or any text PDF).
 3. Click **Process Script**.
 4. Confirm the script is extracted and saved to Library.
@@ -58,15 +60,33 @@ lines are extracted correctly.
 
 ---
 
-## 4. Role picker and Rehearse entry
+## 4. Rehearsal setup and Rehearse entry
 
-1. In Library, tap/click a saved script.
-2. Confirm a **role picker dialog** appears listing all characters.
-3. Select a role that is NOT the first character (to confirm the AI takes the first line).
-4. Confirm the Rehearse view loads with the script displayed in teleprompter style.
+Use a short script with two clear scene headings, for example "Scene 1" and
+"Scene 2", and at least three characters.
 
-Expected: selected role is highlighted; non-user lines render in gray; user lines
-start hidden (dim dashes).
+1. Process the script. Confirm the **Set up your rehearsal** dialog opens.
+2. Confirm the **Scene** list shows the scenes and starts on **Whole script**. If
+   there is no Scene list, Gemini found no scenes: write this down as a result.
+3. Select a scene. Confirm a one-sentence summary appears under the list, and roles
+   with no lines in that scene are grayed out.
+4. Select a role that does NOT have the first line of the scene, so the AI speaks
+   first.
+5. Select **From the start** and click **Rehearse**. Confirm the Rehearse tab shows
+   the scene from its first line in teleprompter style.
+6. In the **Library** tab, confirm the card shows the role, the scene and
+   "From the start". Click **Open**. Confirm the dialog shows the saved choices.
+7. Select **Start just before my first line** and 2 cue lines. Click **Rehearse**.
+   Confirm the rehearsal starts 2 lines before your first line, and a note such as
+   "Skipped 3 lines from Newton, Möbius" stands where lines are left out.
+8. Open the script again. Select **Only my lines: skip ahead to each cue** and
+   1 cue line. Confirm only your lines and the line before each of them are shown,
+   with a note at each gap.
+9. Clear **Show a note where lines are skipped**. Confirm the notes are gone.
+10. Click **Cancel** in the dialog. Confirm nothing changes.
+
+Expected: your lines start hidden (one blank per word); other lines render in gray.
+The choices stay saved for each script after a reload.
 
 ---
 
@@ -78,71 +98,134 @@ start hidden (dim dashes).
 4. Confirm the AI partner begins speaking its first line within 2–3 seconds.
 5. Confirm the partner's spoken words stream as text below their character name.
 6. Confirm audio plays through your speakers/headphones.
+7. Confirm the status label shows "Partner's line" while the partner speaks, and
+   "Your line" when your cue comes.
 
-Expected: partner speaks expressively and waits for your line. The AI never says
-anything outside the script character dialogue.
+Expected: the partner speaks its lines expressively, then stops and waits for your
+line. The AI never says anything outside the script dialogue.
 
 ---
 
-## 6. User speaks their line — word reveal and correction
+## 6. Your line — Heard, Reveal and corrections
 
-1. Wait for your cue (your character's dim-dash line).
-2. Press **Space** to reveal the first word as a gray hint.
-3. Speak your line aloud, correctly.
-4. Confirm each spoken word turns white as you say it.
-5. Confirm the current word has an amber underline.
-6. Now rehearse another line and deliberately say one word wrong (substitute a word).
-7. After your turn ends, confirm:
-   - The wrong word renders with a red strike-through.
+1. Wait for your cue (your character's line with blanks).
+2. Press **Space** (or **Reveal next word**) to reveal the first word as a gray hint.
+3. Speak the next few words of your line aloud.
+4. Confirm the **Heard:** line under your line shows what the app recognised.
+5. Confirm each recognised script word fills its blank.
+6. Press **Space** again. Confirm the hint is the first word after what you said,
+   not the word after your last hint.
+7. Finish the line correctly. Confirm no word is marked.
+8. On another line, say one word wrong on purpose. After the line ends, confirm:
+   - The wrong word has a red strike-through.
    - The correct word appears next to it in a green box.
-   - No AI voice correction plays — the partner simply continues with the next line.
+   - No AI voice correction plays. The partner simply continues with its next line.
+9. On another line, leave out a word in the middle. Confirm the missed word has a
+   dashed red underline.
 
-Expected: corrections are purely visual and deterministic (LCS alignment); the AI
-never verbally corrects you.
-
----
-
-## 7. Thinking pause — lengthened VAD silence threshold
-
-1. During your line, pause mid-sentence for 2–3 seconds as if thinking.
-2. Confirm the AI does NOT start replying during this pause.
-3. Resume speaking and finish your line.
-4. Confirm the AI waits until you are done, then replies.
-
-Expected: the default silence threshold (3500 ms) prevents premature turn-end.
-The AI waits even during thinking pauses.
-
-To test the VAD slider:
-1. Go to **Settings** and move the "How long it waits before replying" slider to
-   its minimum (~1.5 s).
-2. Return to Rehearse and pause mid-line for 2 seconds.
-3. Confirm the AI now cuts in sooner.
-4. Reset the slider to the middle position.
+Expected: corrections are purely visual and deterministic; the AI never verbally
+corrects you. Wrong words appear only after the line has ended, never while you speak.
 
 ---
 
-## 8. Pause and resume
+## 7. Thinking pause and auto-continue
 
-1. While the AI partner is speaking, click **Pause**.
-2. Confirm audio stops immediately.
-3. Confirm the AI does not respond to any mic input while paused.
-4. Click **Start** again.
-5. Confirm mic and AI responses resume normally.
+1. During your line, stop in the middle for more than 6 seconds, as if thinking.
+2. Confirm the partner stays silent. You see no partner text and hear no sound, and
+   the status label still shows "Listening".
+3. Say filler such as "um, let me think", then continue the line.
+4. Confirm the filler does not fill any blank and is not marked as a mistake.
+5. Say the last words of the line.
+6. Confirm the status label shows "Line complete, partner next".
+7. Confirm the partner answers about 2 seconds later.
 
-Expected: Pause cleanly stops streaming audio to the Live API; Resume reconnects.
+Expected: silence alone never ends your line. The line ends about 2 s after the app
+heard its last words (the delay is set in Settings).
+
+To test the pause tolerance:
+
+1. Go to **Settings > Advanced** and move **Microphone pause tolerance** to its
+   minimum (1.5 s). Click **Save Settings**.
+2. Return to Rehearse and stop in the middle of a line for 3 seconds.
+3. Confirm the partner still does NOT cut in. Gemini may now answer more often in
+   your pauses, but the app drops these answers.
+4. Reset the slider to the default (3.5 s).
+
+Known limit: if your line contains numbers, names or old words, the transcript may
+write them differently (for example as digits). Then the ending may not match, and
+you must press **Done**.
 
 ---
 
-## 9. Line navigation (prev/next resync)
+## 8. Done, Manual only, and Pause
 
-1. During rehearsal, click the **previous line** arrow.
-2. Confirm the teleprompter jumps back one line.
-3. Click the **next line** arrow.
-4. Confirm it advances.
-5. Click **Restart** (if present) to return to the top of the scene.
+1. On your line, say only part of it and click **Done**.
+2. Confirm the partner continues without the auto-continue delay, and the words you
+   did not say are marked.
+3. On another line, click **Done** without saying anything. Confirm the partner
+   continues and no word is marked.
+4. In **Settings**, choose **Manual only: your partner waits until you press Done**
+   and save.
+5. Rehearse a full line correctly. Confirm the status label shows
+   "Line complete, press Done" and the partner waits, also after 10 seconds.
+6. Click **Done**. Confirm the partner continues.
+7. Switch Settings back to **Automatic**.
+8. While the AI partner is speaking, click **Pause**.
+9. Confirm audio stops immediately and the status label shows "Paused".
+10. Speak. Confirm the partner does not respond while paused.
+11. Click **Start** again.
+12. Confirm the app continues on the same line. On a partner line, the partner
+    speaks that line again.
 
-Expected: line pointer changes immediately; the AI adjusts its next utterance to
-match the resynced position.
+Expected: Done always ends your line. Pause stops the microphone and the partner's
+audio; Start continues in the same session. After a Pause of more than about
+2 minutes, Gemini closes the session. Then the app says that the session is
+disconnected, and Start connects again on the same line.
+
+---
+
+## 9. Line navigation and end of scene
+
+1. During rehearsal, click **← Prev**.
+2. Confirm the teleprompter jumps back one line. If it is a partner line, confirm
+   the partner speaks that line.
+3. Click **Next →**.
+4. Confirm it advances. If it is a partner line, confirm the partner speaks it once.
+5. Rehearse to the last line of the script.
+6. Confirm the status label shows "End of scene" and the microphone stops.
+7. Click **Start**. Confirm the scene begins again from the top.
+
+Expected: the line pointer changes immediately, and the partner speaks the line
+that you moved to.
+
+---
+
+## 9a. Short real-key run (plan Task 10)
+
+This is the short form of the "Agent-Browser Verification Protocol" in
+[plans/script-aware-turn-taking.md](plans/script-aware-turn-taking.md). It is still
+open. Never write the API key into files, logs or messages.
+
+1. Run `pnpm dev` (or `npm run serve`) and open http://localhost:9123.
+2. In **Settings**, paste the key and click **Save Settings**.
+3. In **Add Script**, paste the German script fixture from the plan and click
+   **Process Script**.
+4. In the setup dialog, select the role **Einstein** and click **Rehearse**. Then
+   click **Start**.
+5. Confirm the partner speaks first if the first line belongs to another role.
+6. On an Einstein line, speak only part of the line. Wait more than 6 seconds.
+   Confirm the partner stays silent.
+7. Say the last words of the line. Confirm the partner answers after about 2 seconds.
+8. On another Einstein line, click **Reveal next word**, then continue speaking.
+   Confirm the next reveal starts after what you said.
+9. Say filler such as "um, let me think". Confirm it is not marked as a mistake.
+10. Click **Done**. Confirm the partner continues.
+11. Click **Pause**. Confirm the microphone and the partner's audio stop.
+12. Reload the page. Confirm the UI is current (no stale service worker) and the
+    browser console shows no errors.
+13. In the first real run, write down the order of the events from Gemini, and
+    whether the transcript pieces start with a space.
+14. Write the result into [agent-progress.md](agent-progress.md), without the key.
 
 ---
 
@@ -179,22 +262,31 @@ Expected: manifest is valid, service worker caches the app shell, standalone mod
 | store.js defaults, load, save, merge | Unit tests | — |
 | turn-config VAD mapping | Unit tests | — |
 | match.js LCS alignment (all word states) | Unit tests | — |
+| line-progress: filler filter, line-complete check | Unit tests | — |
+| turn-engine: Done, auto-continue delay, cues, scene end | Unit tests | — |
 | audio-dsp.js resample, base64 | Unit tests | — |
 | script-schema validation, parts builder | Unit tests | — |
 | App shell loads + nav | Playwright (smoke) | — |
 | Service worker registers | Playwright (smoke) | — |
-| Settings persist (key + slider) | Playwright | Section 1 above |
+| Settings persist (key, turn mode, delay, pause tolerance) | Playwright | Sections 1, 8 above |
 | Rehearse blocked without key | Playwright | — |
 | Script ingestion (MockProcessor) | Playwright | Sections 2–3 above |
-| Library → role picker → Rehearse | Playwright | Section 4 above |
-| Teleprompter word states via fixtures | Playwright | Section 6 above |
-| MockLiveBackend E2E (wrong word, partner) | Playwright | — |
-| Pause stops AI responses | Playwright (mock) | Section 8 above |
+| Library → setup dialog (scene, role, mode, cue lines, notes) → Rehearse | Playwright | Section 4 above |
+| Rehearsal plan: scene lines, cue lines, skip notes | Unit tests | — |
+| Invalid scene positions dropped, script kept | Unit tests | — |
+| Teleprompter blanks, Heard line, Reveal from spoken progress | Playwright | Section 6 above |
+| Corrections: wrong, missed, nothing heard | Playwright | Sections 6, 8 above |
+| Early partner answer dropped, cue after the line ends | Playwright (mock) | Section 7 above |
+| Auto-continue after 2 s, Manual only, Done | Playwright (mock) | Sections 7–8 above |
+| Microphone audio sent on user lines only | Playwright (mock) | — |
+| Pause silences the partner, Start continues | Playwright (mock) | Section 8 above |
+| Prev/Next cues the partner, end of scene, restart | Playwright (mock) | Section 9 above |
 | Mobile bottom sheet visible | Playwright | — |
 | Error toasts (mocked) | Playwright | Section 11 above |
-| **Real Gemini Live API voice round-trip** | **NOT in CI** | **Section 5** |
-| **Real microphone capture** | **NOT in CI** | **Sections 5–9** |
+| **Real Gemini Live API voice round-trip** | **NOT in CI** | **Sections 5, 9a** |
+| **Real microphone capture and transcription** | **NOT in CI** | **Sections 5–9a** |
+| **Partner stays silent during a real thinking pause** | **NOT in CI** | **Sections 7, 9a** |
 | **Real PDF ingestion** | **NOT in CI** | **Section 3** |
-| **VAD silence threshold behavior** | **NOT in CI** | **Section 7** |
+| **Scene detection by real Gemini** | **NOT in CI** | **Section 4** |
 | **PWA install + offline shell** | **NOT in CI** | **Section 10** |
 | **Dropped-connection reconnect** | **NOT in CI** | **Section 11** |

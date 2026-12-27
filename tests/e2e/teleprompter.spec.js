@@ -71,9 +71,9 @@ async function setupRehearse(page, script = FIXTURE_SCRIPT) {
   await expect(page.locator('#view-library')).toHaveClass(/active/, { timeout: 5000 });
 
   // Open script, pick role alice
-  await page.click('.btn-open-script');
-  await expect(page.locator('#role-picker-dialog')).toBeVisible();
-  await page.click('[data-role-id="alice"]');
+  await expect(page.locator('#setup-dialog')).toBeVisible();
+  await page.check('#setup-dialog [value="alice"]');
+  await page.click('#btn-setup-rehearse');
   await expect(page.locator('#view-rehearse')).toHaveClass(/active/, { timeout: 3000 });
 
   // Wait for teleprompter controller to be exposed

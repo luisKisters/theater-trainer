@@ -26,6 +26,8 @@ test('DEFAULTS has all required keys with correct types', () => {
   assert.equal(DEFAULTS.voice, 'Puck');
   assert.equal(DEFAULTS.waitMs, 3500);
   assert.equal(DEFAULTS.showCorrections, true);
+  assert.equal(DEFAULTS.autoContinue, true);
+  assert.equal(DEFAULTS.autoContinueDelayMs, 2000);
 });
 
 test('load returns defaults when storage is empty', () => {
@@ -55,6 +57,8 @@ test('forward-compatible merge: new keys get defaults when loading old saved sta
   assert.equal(state.textModel, DEFAULTS.textModel);
   assert.equal(state.voice, DEFAULTS.voice);
   assert.equal(state.showCorrections, DEFAULTS.showCorrections);
+  assert.equal(state.autoContinue, true);
+  assert.equal(state.autoContinueDelayMs, 2000);
 });
 
 test('load handles corrupt JSON gracefully and returns defaults', () => {

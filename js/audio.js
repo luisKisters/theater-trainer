@@ -103,6 +103,11 @@ export class PcmPlayer {
     this._nextTime = startAt + buf.duration;
   }
 
+  // How long the queued audio still plays.
+  remainingMs() {
+    return this._ctx ? Math.max(0, (this._nextTime - this._ctx.currentTime) * 1000) : 0;
+  }
+
   // Immediately stop all queued audio (used on interruption).
   flush() {
     this._ctx?.close();
@@ -123,6 +128,7 @@ export class AudioIO {
   async startMic(onChunk) { await this._mic.start(onChunk); }
   stopMic() { this._mic.stop(); }
   play(base64) { this._player.play(base64); }
+  remainingMs() { return this._player.remainingMs(); }
   flush() { this._player.flush(); }
   stop() { this._mic.stop(); this._player.flush(); }
 }
