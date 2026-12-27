@@ -232,5 +232,5 @@ test('error toast shown when backend connection fails', async ({ page }) => {
 
   const toast = page.locator('.toast.err');
   await expect(toast).toBeVisible({ timeout: 3000 });
-  await expect(toast).toContainText(/connection error|API_KEY/i);
+  await expect(toast).toContainText('Gemini rejected the API key');
 });

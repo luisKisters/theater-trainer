@@ -89,6 +89,8 @@ export class PcmPlayer {
   // BROWSER ONLY. Schedules a base64-encoded Int16 PCM chunk for gapless playback.
   play(base64) {
     const ctx = this._ctx_();
+    // Phones can suspend the audio, for example during a call.
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
     const bytes = base64ToBytes(base64);
     const int16 = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1);
     const float32 = new Float32Array(int16.length);

@@ -288,7 +288,7 @@ s.wrong {
 
 .choice-group { border: 0; padding: 0; margin-inline: 0; }
 .choice { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 14px; }
-details > summary { cursor: pointer; }
+details > summary { cursor: pointer; display: list-item; }
 .form-note {
   font-size: 12px;
   color: var(--context);
@@ -299,8 +299,10 @@ details > summary { cursor: pointer; }
 /* ---- toast ---- */
 .toast {
   position: fixed;
-  bottom: 24px;
+  top: 80px; /* below the navigation, so it never covers the controls */
   left: 50%;
+  width: max-content;
+  max-width: min(92vw, 480px);
   transform: translateX(-50%);
   background: var(--panel);
   border: 1px solid var(--line);
@@ -313,7 +315,7 @@ details > summary { cursor: pointer; }
 }
 .toast.ok { border-color: var(--ok); color: var(--ok); }
 .toast.err { border-color: var(--miss); color: var(--miss); }
-@keyframes toast-in { from { opacity: 0; transform: translateX(-50%) translateY(8px); } }
+@keyframes toast-in { from { opacity: 0; transform: translateX(-50%) translateY(-8px); } }
 
 /* ---- empty state ---- */
 .empty-state {
@@ -362,13 +364,17 @@ details > summary { cursor: pointer; }
   .btn { justify-content: center; }
   .nav-tabs { gap: 2px; }
   .nav-tab { padding: 6px 10px; font-size: 12px; }
+  .form-input { font-size: 16px; } /* iPhones zoom into smaller fields */
   .line.mine.active .body { font-size: 25px; }
   .line.partner.active .body { font-size: 21px; }
   .scene { padding: 5vh 16px 4vh; }
+  .script-card .title { white-space: normal; }
   #btn-reveal-word { flex: 1 1 60%; padding: 17px; font-size: 17px; }
   #btn-done { flex: 1 1 25%; padding: 17px; font-size: 17px; }
   #btn-start, #btn-pause { flex: 1 1 40%; }
 }
+
+@media (hover: none) { .btn .k { display: none; } } /* no keyboard */
 
 /* ---- add status ---- */
 .add-status {

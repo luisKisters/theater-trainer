@@ -40,6 +40,7 @@ export function createTurnEngine({
   let timedMatchCount = -1; // match count the auto timer was started with
   let modelTurnOpen = false; // Gemini has sent output and not ended that turn yet
   let staleTurn = false;     // the open turn started before our cue, so drop the rest of it
+  let interruptedTurn = false; // an answer that is not the one to our cue was interrupted
   let cued = false;
   let repeatedCues = 0;
   let blockStart = 0;        // first of the consecutive partner lines that were cued
@@ -73,6 +74,7 @@ export function createTurnEngine({
 
   function partnerSpoke() {
     partnerHeard = true;
+    interruptedTurn = false;
     clearTimeout(answerTimer);
   }
 
@@ -128,6 +130,31 @@ export function createTurnEngine({
     return transcript + (needsSpace ? ' ' : '') + text;
   }
 
+  /**
+   * After Done the last words of the ended line can still arrive. If the next line is
+   * also the actor's, they belong to the ended line until the new one matches better.
+   */
+  function belongsToEndedLine(text) {
+    const { lineIndex, liveTranscript } = tp.getState();
+    if (!endedLine || liveTranscript) return false;
+    const before = tp.matchLine(endedLine.index, endedLine.transcript);
+    if (before.isComplete) return false;
+    const after = tp.matchLine(endedLine.index, endedLine.transcript + text);
+    return after.matchedCount - before.matchedCount >= tp.matchLine(lineIndex, text).matchedCount;
+  }
+
+  /** Audio arrives faster than it plays. Stay on the partner's lines until it ends. */
+  function handOverAfterAudio(previousMs = Infinity) {
+    const remainingMs = audio.remainingMs?.() ?? 0;
+    // The audio clock can start late, so look again. If it stands still, do not wait.
+    if (remainingMs > 0 && remainingMs < previousMs) {
+      stepTimer = setTimeout(handOverAfterAudio, remainingMs, remainingMs);
+      return;
+    }
+    tp.finishPartnerBlock();
+    beginTurn();
+  }
+
   function partnerMaySpeak() {
     return running && cued && !staleTurn && tp.canPartnerSpeak();
   }
@@ -163,11 +190,10 @@ export function createTurnEngine({
     },
 
     onUserTranscript(text) {
-      if (tp.isUserTurn()) {
+      if (tp.isUserTurn() && !belongsToEndedLine(text)) {
         const progress = tp.updateLiveTranscript(appendTranscript(tp.getState().liveTranscript, text));
         if (running) watchLineEnding(progress);
       } else if (endedLine) {
-        // The mic is closed now, so late words can only belong to the line that just ended.
         endedLine.transcript = appendTranscript(endedLine.transcript, text);
         tp.correctPastLine(endedLine.index, endedLine.transcript);
       }
@@ -194,16 +220,14 @@ export function createTurnEngine({
       staleTurn = false;
       segmentEnded = true;
       if (!answering) return;
-      if (!partnerHeard) return awaitAnswer(RESUME_TIMEOUT_MS);
+      if (!partnerHeard) {
+        // The end of an interrupted answer says nothing about the answer to our cue.
+        if (!interruptedTurn) awaitAnswer(RESUME_TIMEOUT_MS);
+        interruptedTurn = false;
+        return;
+      }
       cued = false;
-      // Audio arrives faster than it plays. Stay on the partner's lines until it ends.
-      const handOver = () => {
-        tp.finishPartnerBlock();
-        beginTurn();
-      };
-      const remainingMs = audio.remainingMs?.() ?? 0;
-      if (remainingMs > 0) stepTimer = setTimeout(handOver, remainingMs);
-      else handOver();
+      handOverAfterAudio();
     },
 
     // Our own cue interrupts an early answer, and the answer to the cue follows. So an
@@ -212,6 +236,7 @@ export function createTurnEngine({
       modelTurnOpen = false;
       staleTurn = false;
       segmentEnded = true;
+      interruptedTurn = !partnerHeard;
       partnerHeard = false;
       partnerText = '';
       audio.flush();
@@ -223,6 +248,7 @@ export function createTurnEngine({
       cued = false;
       modelTurnOpen = false;
       staleTurn = false;
+      interruptedTurn = false;
       clearTimers();
       audio.flush();
     },

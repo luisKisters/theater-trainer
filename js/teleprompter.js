@@ -54,6 +54,8 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
   let liveTranscript = '';
   let liveProgress = null;
   let latestLiveLastMatchedIndex = -1;
+  let lineEls = [];       // the element of each line
+  let renderedLines = []; // the HTML of each line that is on the screen
   const lineHistory = new Map(); // lineIndex → wordStates, persists corrections in context
   const notes = options.notes ?? new Map(); // lineIndex → note above that line
 
@@ -132,25 +134,39 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
     return notes.has(idx) ? `<div class="skip-note">${escHtml(notes.get(idx))}</div>` : '';
   }
 
-  function render() {
-    const html = lines.map((line, idx) => {
-      let body;
-      if (idx < lineIndex) {
-        body = renderContextLine(line, idx);
-      } else if (idx === lineIndex) {
-        body = isUserLine(line) ? renderUserActiveLine(line) : renderPartnerActiveLine(line);
-      } else {
-        body = renderFutureLine(line);
-      }
-      const isDone = idx === lineIndex && !isUserLine(line) && partnerWords >= tokenize(line.text).length;
-      return `${renderNote(idx)}<div class="${lineClasses(idx)}${isDone ? ' done' : ''}" data-idx="${idx}">
-        <div class="who">${escHtml(characterName(line))}</div>
-        <div class="body">${body}</div>
-        ${idx === lineIndex && isUserLine(line) && !turnFinalized ? `<div id="live-transcript" class="live-transcript" aria-live="polite">Heard: ${escHtml(liveTranscript)}</div>` : ''}
-      </div>`;
-    }).join('');
+  function renderLine(line, idx) {
+    let body;
+    if (idx < lineIndex) {
+      body = renderContextLine(line, idx);
+    } else if (idx === lineIndex) {
+      body = isUserLine(line) ? renderUserActiveLine(line) : renderPartnerActiveLine(line);
+    } else {
+      body = renderFutureLine(line);
+    }
+    const isDone = idx === lineIndex && !isUserLine(line) && partnerWords >= tokenize(line.text).length;
+    return `<div class="${lineClasses(idx)}${isDone ? ' done' : ''}" data-idx="${idx}">
+      <div class="who">${escHtml(characterName(line))}</div>
+      <div class="body">${body}</div>
+      ${idx === lineIndex && isUserLine(line) && !turnFinalized ? `<div id="live-transcript" class="live-transcript" aria-live="polite">Heard: ${escHtml(liveTranscript)}</div>` : ''}
+    </div>`;
+  }
 
-    containerEl.innerHTML = html + renderNote(lines.length);
+  /** Replaces only the lines that changed. A whole play is too much for every heard word. */
+  function render() {
+    const html = lines.map(renderLine);
+    if (lineEls.length === 0) {
+      containerEl.innerHTML = html.map((line, idx) => renderNote(idx) + line).join('') + renderNote(lines.length);
+      lineEls = [...containerEl.querySelectorAll('.line')];
+    } else {
+      html.forEach((line, idx) => {
+        if (line === renderedLines[idx]) return;
+        const old = lineEls[idx];
+        old.insertAdjacentHTML('afterend', line);
+        lineEls[idx] = old.nextElementSibling;
+        old.remove();
+      });
+    }
+    renderedLines = html;
 
     const activeEl = containerEl.querySelector('.active') || containerEl.lastElementChild;
     if (activeEl) activeEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -285,11 +301,16 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
       return true;
     },
 
+    /** How much of the line at `idx` the transcript covers. */
+    matchLine(idx, spokenText) {
+      const { matchedCount, matchedRatio } = analyzeLineProgress(lines[idx].text, spokenText);
+      return { matchedCount, isComplete: matchedRatio === 1 };
+    },
+
     /** Words of a finished user line arrived late: judge that line again. */
     correctPastLine(idx, spokenText) {
       const { aligned, transcriptWords } = analyzeLineProgress(lines[idx].text, spokenText);
-      if (transcriptWords.length === 0) return;
-      lineHistory.set(idx, aligned);
+      lineHistory.set(idx, transcriptWords.length > 0 ? aligned : []);
       render();
     },
 

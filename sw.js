@@ -1,4 +1,4 @@
-const CACHE = 'tt-shell-v4';
+const CACHE = 'tt-shell-v5';
 const SHELL = [
   '/',
   '/index.html',
@@ -6,6 +6,8 @@ const SHELL = [
   '/js/app.js',
   '/js/audio-dsp.js',
   '/js/audio.js',
+  '/js/errors.js',
+  '/js/gemini-client.js',
   '/js/gemini-processor.js',
   '/js/line-progress.js',
   '/js/live-backend.js',

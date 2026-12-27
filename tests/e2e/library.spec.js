@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+const GEMINI_SDK = 'https://cdn.jsdelivr.net/npm/@google/genai@*/+esm';
+
 const FIXTURE_SCRIPT = {
   title: 'Test Scene',
   author: 'Test Author',
@@ -101,11 +103,13 @@ test('Gemini text property response processes pasted German script without text 
     ],
   };
 
-  await page.route('https://esm.run/@google/genai@latest', route => route.fulfill({
+  await page.route(GEMINI_SDK, route => route.fulfill({
     contentType: 'application/javascript',
     body: `
       export class GoogleGenAI {
-        constructor() {
+        constructor({ apiVersion }) {
+          // The Live API and gemini-flash-latest do not exist in v1, the default of the SDK.
+          if (apiVersion !== 'v1beta') throw new Error('Wrong API version');
           this.models = {
             generateContent: async ({ contents }) => {
               const pasted = contents[0].parts.map(part => part.text || '').join('\\n');
@@ -139,7 +143,7 @@ test('add view reports processor module load failures without uncaught promise',
   const pageErrors = [];
   page.on('pageerror', err => pageErrors.push(err.message));
 
-  await page.route('https://esm.run/@google/genai@latest', route => route.abort('failed'));
+  await page.route(GEMINI_SDK, route => route.abort('failed'));
 
   await page.goto('/#settings');
   await page.fill('#api-key-input', 'test-key-abc');
@@ -149,7 +153,7 @@ test('add view reports processor module load failures without uncaught promise',
   await page.fill('#paste-input', 'ALICE: Hello');
   await page.click('#btn-process');
 
-  await expect(page.locator('#add-status')).toContainText(/Failed to fetch dynamically imported module|error loading dynamically imported module/i);
+  await expect(page.locator('#add-status')).toContainText('Gemini could not be reached');
   expect(pageErrors).toEqual([]);
 });
 
@@ -215,7 +219,7 @@ test('add view shows API key error when no key and no mock', async ({ page }) =>
   await page.goto('/#add');
   await page.fill('#paste-input', 'some text');
   await page.click('#btn-process');
-  await expect(page.locator('#add-status')).toContainText(/API key/i);
+  await expect(page.locator('#add-status')).toContainText(/Gemini key in Settings/i);
 });
 
 test('setup cancel closes the dialog', async ({ page }) => {

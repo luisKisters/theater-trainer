@@ -28,16 +28,20 @@ function fakeTeleprompter(lines = SCRIPT) {
     nextLine() { lineIndex++; reset(); },
     finishPartnerBlock() { while (tp.canPartnerSpeak()) lineIndex++; reset(); },
     streamPartnerText() {},
+    matchLine(idx, text) {
+      const { matchedCount, matchedRatio } = analyzeLineProgress(lines[idx][1], text);
+      return { matchedCount, isComplete: matchedRatio === 1 };
+    },
     restart() { lineIndex = 0; reset(); },
   };
   return tp;
 }
 
-function setup(t, { remainingMs = 0, ...options } = {}) {
+function setup(t, { remainingMs = 0, script, ...options } = {}) {
   mock.timers.enable({ apis: ['setTimeout'] });
   t.after(() => mock.timers.reset());
   const log = { cues: [], played: [], corrections: [], flushes: 0, ends: 0, silent: 0 };
-  const tp = fakeTeleprompter();
+  const tp = fakeTeleprompter(script);
   tp.correctPastLine = (...args) => log.corrections.push(args);
   const engine = createTurnEngine({
     tp,
@@ -144,6 +148,30 @@ test('a partner line that was really cut off is cued again after a short silence
   mock.timers.tick(1);
   assert.equal(log.cues.length, 2);
   assert.equal(line(), 1);
+});
+
+test('an answer that starts slowly after an interrupted one is not cued again', t => {
+  const { engine, log } = setup(t);
+  engine.start();
+  engine.onPartnerAudio('early'); // Gemini answered a pause of the actor
+  engine.done();
+  engine.onInterrupted();         // by our cue
+  engine.onTurnComplete();
+  mock.timers.tick(5000);
+  assert.equal(log.cues.length, 1);
+});
+
+test('late words after Done stay with the ended line when the next line is also mine', t => {
+  const { engine, tp, log, line } = setup(t, { script: [['me', 'Good night.'], ['me', 'Good night.'], ['bob', 'Hm.']] });
+  engine.start();
+  engine.done();
+  engine.onUserTranscript('Good');
+  engine.onUserTranscript(' night.');
+  assert.deepEqual(log.corrections.at(-1), [0, 'Good night.']);
+  assert.equal(tp.getState().liveTranscript, '');
+  engine.onUserTranscript('Good night.');
+  mock.timers.tick(2000);
+  assert.equal(line(), 2);
 });
 
 test('a partner that never answers is cued three times, then reported', t => {

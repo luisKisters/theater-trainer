@@ -376,7 +376,8 @@ test('teleprompter: reveal button does nothing on partner turns', async ({ page 
   const beforeText = await partnerBody.innerText();
   const beforeState = await page.evaluate(() => window.__TT_TEST__.getState());
 
-  await page.click('#btn-reveal-word');
+  await expect(page.locator('#btn-reveal-word')).toBeDisabled();
+  await page.keyboard.press('Space');
 
   const afterText = await partnerBody.innerText();
   const afterState = await page.evaluate(() => window.__TT_TEST__.getState());

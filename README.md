@@ -16,6 +16,11 @@ speech-in / speech-out, plus Gemini structured output for script ingestion. Full
 client-side — no backend, no login, no data leaves your browser except to Google's
 Gemini API.
 
+The Google Gen AI SDK loads from jsDelivr in one fixed version (`index.html`). The Live
+API and `gemini-flash-latest` exist only in API version `v1beta`, but the SDK uses `v1`
+by default since version 3. `js/gemini-client.js` sets `v1beta`. Read the SDK changelog
+before you raise the version.
+
 ---
 
 ## Setup
@@ -157,11 +162,12 @@ CI runs the same script on every push via `.github/workflows/ci.yml`.
   is not available on the free tier. Script ingestion uses `gemini-flash-latest`
   which has a free quota.
 - **Single active session.** The app manages one Live API session at a time.
-  Closing and reopening the Rehearse view reconnects.
 - **Sessions have time limits.** Gemini closes a session after about 2 minutes
   without activity, for example during a long Pause. A connection also lasts only
   about 10 minutes. Then the app says that the session is disconnected, and **Start**
   connects again on the same line.
+- **Leaving the Rehearse view ends the session.** It also starts the script from the top
+  the next time. Pause keeps your line.
 - **Scenes can be a few lines off.** The app drops scenes only if their positions
   are impossible. If Gemini counts the lines wrong, a scene can start a few lines
   too early or too late.
@@ -206,6 +212,8 @@ js/
   audio.js              MicCapture + PcmPlayer (AudioWorklet); MockAudioIO
   script-schema.js      Gemini response schema + validateScript()
   script-processor.js   ScriptProcessor interface
+  gemini-client.js      Gemini SDK client, fixed to API version v1beta
+  errors.js             Errors of Gemini and the network -> sentences for people
   gemini-processor.js   GeminiProcessor (real) + MockProcessor
   live-backend.js       GeminiLiveBackend (real) + MockLiveBackend
   teleprompter.js       Scrolling teleprompter, Heard line, corrections

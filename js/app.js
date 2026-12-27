@@ -1,8 +1,9 @@
-import { load, save } from './store.js';
+import { DEFAULTS, load, save } from './store.js';
 import { loadScripts, addScript, deleteScript, updateScript } from './scripts-store.js';
 import { validateScript, dropInvalidScenes } from './script-schema.js';
 import { buildRehearsal, rehearsalSetup, sceneLines } from './rehearsal-plan.js';
 import { fileToBase64 } from './script-processor.js';
+import { describeError } from './errors.js';
 import { createTeleprompter } from './teleprompter.js';
 import { buildVadConfig } from './turn-config.js';
 import { createTurnEngine } from './turn-engine.js';
@@ -228,7 +229,7 @@ function renderAdd(el) {
       } else {
         const state = load();
         if (!state.apiKey) {
-          throw new Error('An API key is required. Add one in Settings.');
+          throw new Error('First add your Gemini key in Settings. Your text stays here.');
         }
         const { GeminiProcessor } = await import('./gemini-processor.js');
         processor = new GeminiProcessor(state.apiKey, state.textModel);
@@ -241,7 +242,7 @@ function renderAdd(el) {
       const result = dropInvalidScenes(await processor.process({ text, files }));
 
       if (!validateScript(result)) {
-        throw new Error('Invalid script structure returned by processor');
+        throw new Error('No dialogue found. Check that the text or the photos contain roles and lines.');
       }
 
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -254,7 +255,7 @@ function renderAdd(el) {
         renderAdd(el); // an empty form for the next script
       }, 600);
     } catch (err) {
-      setStatus(statusEl, `Error: ${err.message}`, 'error');
+      setStatus(statusEl, describeError(err), 'error');
       btn.disabled = false;
     }
   });
@@ -266,8 +267,6 @@ function setStatus(el, msg, type) {
 }
 
 function renderRehearse(el) {
-  if (_rehearseCleanup) { _rehearseCleanup(); _rehearseCleanup = null; }
-
   const state = load();
   if (!state.apiKey) {
     el.innerHTML = `
@@ -350,6 +349,7 @@ function renderRehearse(el) {
   let backend = null;
   let audioIO = null;
   let engine = null;
+  let wakeLock = null;
   let backendReady = false;
   let starting = false;
   let closed = false; // the actor left this view
@@ -381,14 +381,15 @@ function renderRehearse(el) {
     const turn = tp.getTurnState();
     startBtn.disabled = running || starting;
     pauseBtn.disabled = !running;
-    revealBtn.disabled = !running;
+    revealBtn.disabled = !running || !tp.isUserTurn();
     doneBtn.disabled = !running || !tp.isUserTurn();
-    turnStateLabel.textContent = running || turn === 'scene_done' ? TURN_LABELS[turn] : engine ? 'Paused' : 'Not started';
+    turnStateLabel.textContent = running || turn === 'scene_done' ? TURN_LABELS[turn] : starting ? 'Connecting…' : engine ? 'Paused' : 'Not started';
     turnState.classList.toggle('you', running && tp.isUserTurn());
     turnState.classList.toggle('partner', running && turn === 'partner_speaking');
   }
 
   function closeSession() {
+    wakeLock?.release();
     audioIO?.stop?.();
     if (!backendReady) return;
     backendReady = false;
@@ -396,7 +397,18 @@ function renderRehearse(el) {
     backend.disconnect();
   }
 
+  /** The actor speaks and does not touch the phone, so the screen would turn off. */
+  async function keepScreenOn() {
+    try {
+      const lock = await navigator.wakeLock?.request('screen');
+      if (engine.isRunning()) wakeLock = lock;
+      else lock?.release();
+    } catch { /* not allowed, for example in battery saver mode */ }
+  }
+
   function stopSession() {
+    wakeLock?.release();
+    wakeLock = null;
     audioIO?.stopMic?.();
     if (backendReady) backend.endAudio?.();
     updateControls();
@@ -414,6 +426,7 @@ function renderRehearse(el) {
   const onKeyDown = (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
     if (e.code === 'Space') {
+      if (e.target.closest('button')) return; // Space presses the focused button
       e.preventDefault();
       tp.peek();
     } else if (e.code === 'ArrowLeft') {
@@ -426,7 +439,11 @@ function renderRehearse(el) {
   };
   document.addEventListener('keydown', onKeyDown);
 
-  el.querySelector('#btn-reveal-word').addEventListener('click', () => tp.peek());
+  // After a mouse click the focus must not stay on the button, or Space presses it again.
+  el.querySelector('.controls').addEventListener('click', (e) => {
+    if (e.detail > 0) document.activeElement?.blur();
+  });
+  revealBtn.addEventListener('click', () => tp.peek());
   el.querySelector('#btn-prev-line').addEventListener('click', () => moveLine(tp.prevLine));
   el.querySelector('#btn-next-line').addEventListener('click', () => moveLine(tp.nextLine));
 
@@ -474,22 +491,23 @@ function renderRehearse(el) {
     backend.on('turnComplete', () => engine.onTurnComplete());
     backend.on('interrupted', () => engine.onInterrupted());
 
-    backend.on('disconnected', () => {
-      if (!backendReady) return;
+    // A closed connection can report its end late, when the next one already runs.
+    const connection = backend;
+    connection.on('disconnected', () => {
+      if (!backendReady || connection !== backend) return;
       backendReady = false;
       engine.onDisconnected();
       stopSession();
       showToast('Session disconnected. Click Start to reconnect.', 'err');
     });
 
-    backend.on('error', (err) => {
-      showToast(`Backend error: ${err?.message || String(err)}`, 'err');
-    });
+    backend.on('error', (err) => showToast(describeError(err), 'err'));
 
     backendReady = true;
   }
 
   startBtn.addEventListener('click', async () => {
+    document.querySelector('.toast')?.remove(); // an earlier error
     starting = true;
     updateControls();
     try {
@@ -502,13 +520,16 @@ function renderRehearse(el) {
       if (closed) return closeSession();
       if (!backendReady) return stopSession(); // the session ended while the browser asked for the mic
       engine.start();
+      keepScreenOn();
     } catch (err) {
       if (closed) return closeSession();
       let msg;
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
         msg = 'Microphone permission denied. Allow access in your browser and try again.';
+      } else if (err.name === 'NotFoundError') {
+        msg = 'No microphone found. Connect one and try again.';
       } else {
-        msg = `Connection error: ${err.message}`;
+        msg = describeError(err);
       }
       showToast(msg, 'err');
     } finally {
@@ -516,6 +537,15 @@ function renderRehearse(el) {
       updateControls();
     }
   });
+
+  // Without a network the browser keeps the connection open for minutes and nobody answers.
+  const onOffline = () => {
+    if (!backendReady) return;
+    closeSession();
+    updateControls();
+    showToast('You are offline. Click Start when you are connected again.', 'err');
+  };
+  window.addEventListener('offline', onOffline);
 
   pauseBtn.addEventListener('click', () => {
     engine.pause();
@@ -542,6 +572,7 @@ function renderRehearse(el) {
   _rehearseCleanup = () => {
     closed = true;
     document.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('offline', onOffline);
     closeSession();
     window.__TT_TEST__ = null;
   };
@@ -636,8 +667,8 @@ function renderSettings(el) {
       ...state,
       apiKey: keyInput.value.trim(),
       voice: el.querySelector('#voice-picker').value,
-      liveModel: el.querySelector('#live-model').value.trim(),
-      textModel: el.querySelector('#text-model').value.trim(),
+      liveModel: el.querySelector('#live-model').value.trim() || DEFAULTS.liveModel,
+      textModel: el.querySelector('#text-model').value.trim() || DEFAULTS.textModel,
       waitMs: parseInt(waitSlider.value, 10),
       autoContinue: autoRadio.checked,
       autoContinueDelayMs: parseInt(delaySelect.value, 10),
@@ -659,6 +690,9 @@ function escHtml(str) {
 function navigate(view) {
   // An open modal in a hidden view would block the whole page.
   document.querySelector('dialog[open]')?.close();
+  // Leaving the rehearsal ends it: no open microphone and no shortcuts in other views.
+  _rehearseCleanup?.();
+  _rehearseCleanup = null;
   VIEWS.forEach(v => {
     const el = document.getElementById(`view-${v}`);
     const tab = document.querySelector(`.nav-tab[data-view="${v}"]`);
@@ -680,11 +714,12 @@ function navigate(view) {
 }
 
 function showToast(msg, type = '') {
+  document.querySelector('.toast')?.remove();
   const t = document.createElement('div');
   t.className = `toast ${type}`;
   t.textContent = msg;
   document.body.appendChild(t);
-  setTimeout(() => t.remove(), 2800);
+  setTimeout(() => t.remove(), type === 'err' ? 7000 : 2800);
 }
 
 document.getElementById('nav-tabs').addEventListener('click', e => {

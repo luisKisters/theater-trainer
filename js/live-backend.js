@@ -1,7 +1,7 @@
 // REAL GEMINI LIVE API IS VERIFIED ONLY VIA THE MANUAL BROWSER SMOKE TEST.
 // Automated tests use MockLiveBackend exclusively via the window.__TT_BACKENDS__ seam.
 
-import { GoogleGenAI } from '@google/genai';
+import { createGeminiClient } from './gemini-client.js';
 
 class EventEmitter {
   constructor() { this._h = {}; }
@@ -56,7 +56,7 @@ Rules:
 export class GeminiLiveBackend extends EventEmitter {
   constructor(apiKey, model) {
     super();
-    this._ai = new GoogleGenAI({ apiKey });
+    this._ai = createGeminiClient(apiKey);
     this._model = model;
     this._session = null;
   }
