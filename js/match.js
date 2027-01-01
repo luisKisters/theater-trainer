@@ -1,5 +1,9 @@
-function tokenize(str) {
-  return str.trim().split(/\s+/).filter(w => w.length > 0);
+/** Words of a text. "Ich…ich" and "Halt—wer" are two words, although there is no space. */
+export function tokenize(str) {
+  return String(str ?? '')
+    .replace(/([…—–]|\.{3})(?=["'„“”‚‘»«]?[\p{Letter}\p{Number}])/gu, '$1 ')
+    .split(/\s+/)
+    .filter(Boolean);
 }
 
 function normalize(word) {

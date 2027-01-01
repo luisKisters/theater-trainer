@@ -18,7 +18,10 @@ function fakeTeleprompter(lines = SCRIPT) {
     isDone: () => lineIndex >= lines.length,
     isUserTurn: () => lines[lineIndex]?.[0] === 'me',
     canPartnerSpeak: () => !tp.isDone() && !tp.isUserTurn(),
-    getPartnerBlock: () => [{ name: lines[lineIndex][0], text: lines[lineIndex][1] }],
+    getPartnerBlock() {
+      const end = lines.findIndex(([who], idx) => idx >= lineIndex && who === 'me');
+      return lines.slice(lineIndex, end < 0 ? undefined : end).map(([name, text]) => ({ name, text }));
+    },
     updateLiveTranscript(text) {
       liveTranscript = text;
       liveProgress = analyzeLineProgress(lines[lineIndex][1], text);
@@ -26,6 +29,7 @@ function fakeTeleprompter(lines = SCRIPT) {
     },
     finalizeCurrentUserLine: ({ force }) => tp.isUserTurn() && (force || Boolean(liveProgress?.isLikelyDone)),
     nextLine() { lineIndex++; reset(); },
+    goBackTo(idx) { if (idx < lineIndex) { lineIndex = idx; reset(); } },
     finishPartnerBlock() { while (tp.canPartnerSpeak()) lineIndex++; reset(); },
     streamPartnerText() {},
     matchLine(idx, text) {
@@ -268,4 +272,54 @@ test('the last user line ends the scene', t => {
   engine.done();
   assert.equal(log.ends, 1);
   assert.equal(engine.isRunning(), false);
+});
+
+test('after the partner has spoken, the first word belongs to the new line', t => {
+  const { engine, line } = setup(t, {
+    script: [['me', 'Das habe ich vergessen.'], ['bob', 'So.'], ['me', 'Ich komme gleich.'], ['bob', 'Gut.']],
+  });
+  engine.start();
+  engine.done(); // nothing was heard
+  engine.onPartnerAudio('a');
+  engine.onTurnComplete();
+  for (const chunk of ['Ich', ' komme', ' gleich.']) engine.onUserTranscript(chunk);
+  mock.timers.tick(2000);
+  assert.equal(line(), 3);
+});
+
+for (const stop of ['pause', 'onDisconnected']) {
+  test(`${stop} repeats partner lines that were shown but not heard`, t => {
+    const { engine, tp, log, line } = setup(t, {
+      remainingMs: 9000, script: [['bob', 'One.'], ['bob', 'Two.'], ['bob', 'Three.'], ['me', 'The end.']],
+    });
+    tp.streamPartnerText = () => { while (line() < 2) tp.nextLine(); };
+    engine.start();
+    engine.onPartnerAudio('a');
+    engine.onPartnerTranscript('One. Two. Three.');
+    engine.onTurnComplete(); // the audio still plays
+    engine[stop]();
+    assert.equal(line(), 0);
+    engine.start();
+    assert.equal(log.cues.length, 2);
+    assert.equal(log.cues[1], log.cues[0]);
+  });
+}
+
+test('a partner line without words is skipped', t => {
+  const { engine, log, line } = setup(t, { script: [['me', 'The end.'], ['bob', '…'], ['me', 'Good night.']] });
+  engine.start();
+  engine.done();
+  assert.equal(line(), 2);
+  assert.equal(log.cues.length, 0);
+});
+
+test('partner audio that stands still does not play during the next line', t => {
+  const { engine, log, line } = setup(t, { remainingMs: 3000 });
+  engine.start();
+  engine.done();
+  engine.onPartnerAudio('a');
+  engine.onTurnComplete();
+  mock.timers.tick(3000);
+  assert.equal(line(), 2);
+  assert.equal(log.flushes, 1);
 });

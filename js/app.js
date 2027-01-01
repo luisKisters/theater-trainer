@@ -537,6 +537,7 @@ function renderRehearse(el) {
       keepScreenOn();
     } catch (err) {
       if (closed) return closeSession();
+      audioIO?.stopMic?.(); // it can be open already when the audio setup fails
       let msg;
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
         msg = 'Microphone permission denied. Allow access in your browser and try again.';

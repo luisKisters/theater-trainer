@@ -10,6 +10,9 @@ const ANSWER_TIMEOUT_MS = 10_000; // no answer to a cue at all
 const RESUME_TIMEOUT_MS = 1500;   // no new output after Gemini ended a turn without speaking
 const MAX_REPEATED_CUES = 2;
 
+/** A line such as "…" has nothing to speak, so Gemini would never answer its cue. */
+const isSpeakable = ({ text }) => /[\p{Letter}\p{Number}]/u.test(text);
+
 export function buildPartnerCue(lines) {
   return [
     'CUE. Perform your next lines now, in character, exactly once and in this order.',
@@ -43,7 +46,7 @@ export function createTurnEngine({
   let interruptedTurn = false; // an answer that is not the one to our cue was interrupted
   let cued = false;
   let repeatedCues = 0;
-  let blockStart = 0;        // first of the consecutive partner lines that were cued
+  let blockStart = null;     // first of the consecutive partner lines that were cued, until they end
   let partnerText = '';
   let partnerHeard = false;
   // The user line that just ended: { index, transcript, loose }. `loose` is the end of the
@@ -80,13 +83,24 @@ export function createTurnEngine({
     clearTimeout(answerTimer);
   }
 
+  /**
+   * Gemini sends its text faster than the audio plays. So the lines on the screen can be
+   * ahead of what the actor heard, and a stop has to repeat the whole cue.
+   */
+  function dropPartnerAudio() {
+    audio.flush();
+    if (blockStart !== null && tp.canPartnerSpeak()) tp.goBackTo(blockStart);
+  }
+
   function cue() {
+    const lines = tp.getPartnerBlock().filter(isSpeakable);
+    if (lines.length === 0) return endPartnerBlock();
     blockStart = tp.getState().lineIndex;
     partnerText = '';
     partnerHeard = false;
     staleTurn = modelTurnOpen;
     cued = true;
-    sendCue(buildPartnerCue(tp.getPartnerBlock()));
+    sendCue(buildPartnerCue(lines));
     awaitAnswer(ANSWER_TIMEOUT_MS);
   }
 
@@ -94,6 +108,7 @@ export function createTurnEngine({
     clearTimers();
     cued = false;
     repeatedCues = 0;
+    blockStart = null;
     if (!running) return;
     if (tp.isDone()) {
       running = false;
@@ -166,6 +181,12 @@ export function createTurnEngine({
     tp.correctPastLine(endedLine.index, endedLine.transcript);
   }
 
+  function endPartnerBlock() {
+    endedLine = null; // from here on, all words belong to the next line
+    tp.finishPartnerBlock();
+    beginTurn();
+  }
+
   /** Audio arrives faster than it plays. Stay on the partner's lines until it ends. */
   function handOverAfterAudio(previousMs = Infinity) {
     const remainingMs = audio.remainingMs?.() ?? 0;
@@ -174,8 +195,9 @@ export function createTurnEngine({
       stepTimer = setTimeout(handOverAfterAudio, remainingMs, remainingMs);
       return;
     }
-    tp.finishPartnerBlock();
-    beginTurn();
+    // Phones stop the clock, for example during a call. The rest must not play later.
+    if (remainingMs > 0) audio.flush();
+    endPartnerBlock();
   }
 
   function partnerMaySpeak() {
@@ -194,7 +216,8 @@ export function createTurnEngine({
       running = false;
       cued = false;
       clearTimers();
-      audio.flush();
+      dropPartnerAudio();
+      blockStart = null;
     },
 
     isRunning: () => running,
@@ -262,7 +285,7 @@ export function createTurnEngine({
       interruptedTurn = !partnerHeard;
       partnerHeard = false;
       partnerText = '';
-      audio.flush();
+      dropPartnerAudio();
       if (partnerMaySpeak()) awaitAnswer(ANSWER_TIMEOUT_MS);
     },
 
@@ -273,7 +296,8 @@ export function createTurnEngine({
       staleTurn = false;
       interruptedTurn = false;
       clearTimers();
-      audio.flush();
+      dropPartnerAudio();
+      blockStart = null;
     },
   };
 }

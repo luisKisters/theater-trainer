@@ -1,4 +1,4 @@
-import { alignWords } from './match.js';
+import { alignWords, tokenize } from './match.js';
 
 const FILLER_WORDS = new Set([
   'um',
@@ -16,10 +16,6 @@ const FILLER_WORDS = new Set([
   'warte',
   'entschuldigung',
 ]);
-
-function tokenize(text) {
-  return String(text ?? '').trim().split(/\s+/).filter(Boolean);
-}
 
 export function normalizeToken(token) {
   return String(token ?? '')

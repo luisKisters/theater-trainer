@@ -167,3 +167,8 @@ test('a dash before unspoken words stays open', () => {
   assert.equal(result.matchedCount, 0);
   assert.equal(result.isLikelyDone, false);
 });
+
+test('words joined by an ellipsis or a dash are separate words', () => {
+  assert.equal(analyzeLineProgress('Ich…ich weiß nicht.', 'Ich, ich weiß nicht.').matchedRatio, 1);
+  assert.equal(analyzeLineProgress('Halt—wer ist da?', 'Halt, wer ist da?').matchedRatio, 1);
+});

@@ -1,3 +1,4 @@
+import { tokenize } from './match.js';
 import { analyzeLineProgress, normalizeToken } from './line-progress.js';
 
 function escHtml(str) {
@@ -6,10 +7,6 @@ function escHtml(str) {
     .replace(/"/g, '&quot;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
-}
-
-function tokenize(str) {
-  return str.trim().split(/\s+/).filter(w => w.length > 0);
 }
 
 /** How far ahead to look when the partner's transcript skips or mishears a word. */
@@ -321,6 +318,14 @@ export function createTeleprompter(containerEl, script, userRoleId, options = {}
         resetLineState();
         render();
       }
+    },
+
+    /** Go back to an earlier line. Does nothing if that line is not before the current one. */
+    goBackTo(idx) {
+      if (idx >= lineIndex) return;
+      lineIndex = idx;
+      resetLineState();
+      render();
     },
 
     /** Go back to the previous line. */
