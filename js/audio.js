@@ -89,6 +89,8 @@ export class PcmPlayer {
   // BROWSER ONLY. Schedules a base64-encoded Int16 PCM chunk for gapless playback.
   play(base64) {
     const ctx = this._ctx_();
+    // Phones can suspend the audio, for example during a call.
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
     const bytes = base64ToBytes(base64);
     const int16 = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1);
     const float32 = new Float32Array(int16.length);
@@ -101,6 +103,11 @@ export class PcmPlayer {
     const startAt = Math.max(this._nextTime, ctx.currentTime);
     src.start(startAt);
     this._nextTime = startAt + buf.duration;
+  }
+
+  // How long the queued audio still plays.
+  remainingMs() {
+    return this._ctx ? Math.max(0, (this._nextTime - this._ctx.currentTime) * 1000) : 0;
   }
 
   // Immediately stop all queued audio (used on interruption).
@@ -123,6 +130,7 @@ export class AudioIO {
   async startMic(onChunk) { await this._mic.start(onChunk); }
   stopMic() { this._mic.stop(); }
   play(base64) { this._player.play(base64); }
+  remainingMs() { return this._player.remainingMs(); }
   flush() { this._player.flush(); }
   stop() { this._mic.stop(); this._player.flush(); }
 }

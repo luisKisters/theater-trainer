@@ -68,3 +68,29 @@ test('show-corrections toggle persists', async ({ page }) => {
   await page.goto('/#settings');
   await expect(page.locator('#show-corrections')).not.toBeChecked();
 });
+
+test('auto-continue is on by default with a 2 s delay', async ({ page }) => {
+  await page.goto('/#settings');
+  await expect(page.locator('#turn-mode-auto')).toBeChecked();
+  await expect(page.locator('#auto-continue-delay')).toHaveValue('2000');
+});
+
+test('turn-taking settings persist after reload', async ({ page }) => {
+  await page.goto('/#settings');
+  await page.selectOption('#auto-continue-delay', '3000');
+  await page.check('#turn-mode-manual');
+  await expect(page.locator('#auto-continue-delay')).toBeDisabled();
+  await page.click('#btn-save-settings');
+
+  await page.reload();
+  await expect(page.locator('#turn-mode-manual')).toBeChecked();
+  await expect(page.locator('#auto-continue-delay')).toHaveValue('3000');
+});
+
+test('settings saved before auto-continue existed still open', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tt_state', JSON.stringify({ apiKey: 'old-key', waitMs: 5000 })));
+  await page.goto('/#settings');
+  await expect(page.locator('#api-key-input')).toHaveValue('old-key');
+  await expect(page.locator('#slider-wait')).toHaveValue('5000');
+  await expect(page.locator('#turn-mode-auto')).toBeChecked();
+});

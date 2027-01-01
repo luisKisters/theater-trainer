@@ -1,4 +1,4 @@
-import { alignWords } from './match.js';
+import { alignWords, tokenize } from './match.js';
 
 const FILLER_WORDS = new Set([
   'um',
@@ -17,10 +17,6 @@ const FILLER_WORDS = new Set([
   'entschuldigung',
 ]);
 
-function tokenize(text) {
-  return String(text ?? '').trim().split(/\s+/).filter(Boolean);
-}
-
 export function normalizeToken(token) {
   return String(token ?? '')
     .toLowerCase()
@@ -34,10 +30,12 @@ export function normalizeToken(token) {
     .trim();
 }
 
-export function filterFillerTokens(tokens) {
+/** Drops filler words, except those that the script line itself contains. */
+export function filterFillerTokens(tokens, expectedTokens = []) {
+  const expected = new Set(expectedTokens.map(normalizeToken));
   return tokens.filter(token => {
     const normalized = normalizeToken(token);
-    return normalized && !FILLER_WORDS.has(normalized);
+    return normalized && (expected.has(normalized) || !FILLER_WORDS.has(normalized));
   });
 }
 
@@ -59,7 +57,7 @@ function isLikelyComplete(expectedWords, matchedRatio, finalWordsMatched) {
 
 export function analyzeLineProgress(expectedText, transcriptText) {
   const expectedWords = tokenize(expectedText);
-  const transcriptWords = filterFillerTokens(tokenize(transcriptText));
+  const transcriptWords = filterFillerTokens(tokenize(transcriptText), expectedWords);
   const { aligned, matchedRatio } = alignWords(
     expectedWords.join(' '),
     transcriptWords.join(' '),

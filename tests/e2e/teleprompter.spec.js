@@ -71,9 +71,9 @@ async function setupRehearse(page, script = FIXTURE_SCRIPT) {
   await expect(page.locator('#view-library')).toHaveClass(/active/, { timeout: 5000 });
 
   // Open script, pick role alice
-  await page.click('.btn-open-script');
-  await expect(page.locator('#role-picker-dialog')).toBeVisible();
-  await page.click('[data-role-id="alice"]');
+  await expect(page.locator('#setup-dialog')).toBeVisible();
+  await page.check('#setup-dialog [value="alice"]');
+  await page.click('#btn-setup-rehearse');
   await expect(page.locator('#view-rehearse')).toHaveClass(/active/, { timeout: 3000 });
 
   // Wait for teleprompter controller to be exposed
@@ -376,7 +376,8 @@ test('teleprompter: reveal button does nothing on partner turns', async ({ page 
   const beforeText = await partnerBody.innerText();
   const beforeState = await page.evaluate(() => window.__TT_TEST__.getState());
 
-  await page.click('#btn-reveal-word');
+  await expect(page.locator('#btn-reveal-word')).toBeDisabled();
+  await page.keyboard.press('Space');
 
   const afterText = await partnerBody.innerText();
   const afterState = await page.evaluate(() => window.__TT_TEST__.getState());
