@@ -11,7 +11,7 @@ function normalize(word) {
     .normalize('NFC')
     .toLowerCase()
     // Marks are vowels in some scripts, for example Hindi. Without a letter they are nothing.
-    .replace(/[^\p{Letter}\p{Number}\p{Mark}]/gu, '')
+    .replace(/[^\p{Letter}\p{Number}\p{Mark}]\p{Mark}*/gu, '') // an emoji takes its own marks with it
     .replace(/^\p{Mark}+/u, '')
     .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
     .replace(/[éèê]/g, 'e').replace(/[àâ]/g, 'a').replace(/[ïî]/g, 'i')

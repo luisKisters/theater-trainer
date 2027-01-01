@@ -151,3 +151,7 @@ test('a wrong ending is not paired with a skipped beginning', () => {
   const { aligned } = alignWords('one two three four five', 'three nine five');
   assert.deepEqual(aligned.map(a => a.spoken), [null, null, 'three', 'nine', 'five']);
 });
+
+test('an emoji at the end of a word does not hide the word', () => {
+  assert.equal(alignWords('Hi❤️', 'Hi').matchedRatio, 1);
+});

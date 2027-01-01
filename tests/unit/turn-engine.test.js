@@ -188,6 +188,15 @@ test('the first piece of a word is not lost between two lines of mine', t => {
   assert.deepEqual(log.corrections.at(-1), [0, '']);
 });
 
+test('only the unfinished word moves on to the next line', t => {
+  const { engine, tp, log } = setup(t, { script: [['me', 'Good night.'], ['me', 'The end.'], ['bob', 'Hm.']] });
+  engine.start();
+  engine.done();
+  for (const chunk of ['Good', ' day. T', 'he end.']) engine.onUserTranscript(chunk);
+  assert.equal(log.corrections.at(-1)[1].trim(), 'Good day.');
+  assert.equal(tp.getState().liveTranscript, 'The end.');
+});
+
 test('a wrong late word stays with the ended line', t => {
   const { engine, tp, log } = setup(t, { script: [['me', 'Good night.'], ['me', 'The end.'], ['bob', 'Hm.']] });
   engine.start();

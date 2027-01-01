@@ -409,8 +409,9 @@ function renderRehearse(el) {
   async function keepScreenOn() {
     try {
       const lock = await navigator.wakeLock?.request('screen');
-      if (engine.isRunning()) wakeLock = lock;
-      else lock?.release();
+      if (!engine.isRunning()) return lock?.release();
+      wakeLock?.release(); // from an earlier request that was still open at Pause
+      wakeLock = lock;
     } catch { /* not allowed, for example in battery saver mode */ }
   }
 

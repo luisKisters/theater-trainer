@@ -49,8 +49,8 @@ export function createTurnEngine({
   let blockStart = null;     // first of the consecutive partner lines that were cued, until they end
   let partnerText = '';
   let partnerHeard = false;
-  // The user line that just ended: { index, transcript, loose }. `loose` is the end of the
-  // transcript that matched nothing. It can be the first piece of a word of the next line.
+  // The user line that just ended: { index, transcript, loose }. `loose` is the last word
+  // of the transcript if it matched nothing. It can be the first piece of the next line.
   let endedLine = null;
   let segmentEnded = false;  // Gemini closed a turn since the last transcript chunk
 
@@ -177,7 +177,8 @@ export function createTurnEngine({
     if (segmentEnded) endedLine.loose = '';
     endedLine.transcript = appendTranscript(endedLine.transcript, text);
     const matched = tp.matchLine(endedLine.index, endedLine.transcript).matchedCount > before;
-    endedLine.loose = matched ? '' : endedLine.loose + text;
+    // Only an unfinished word can go on in the next chunk.
+    endedLine.loose = matched ? '' : (endedLine.loose + text).match(/\S*$/)[0];
     tp.correctPastLine(endedLine.index, endedLine.transcript);
   }
 

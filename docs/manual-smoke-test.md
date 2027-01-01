@@ -85,7 +85,7 @@ Use a short script with two clear scene headings, for example "Scene 1" and
 9. Open the script again. Clear **Show a note where lines are skipped** and click
    **Rehearse**. Confirm the notes are gone.
 10. Open the script again, change a choice and click **Cancel**. Open it once more and
-    confirm the old choice is still selected.
+    confirm the old choice is still selected. Click **Rehearse** to go on with section 5.
 
 Expected: your lines start hidden (one blank per word); other lines render in gray.
 The choices stay saved for each script after a reload.
