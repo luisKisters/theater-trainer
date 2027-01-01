@@ -31,13 +31,12 @@ const SCRIPT_SCHEMA = {
       items: {
         type: 'object',
         properties: {
-          id: { type: 'string' },
           title: { type: 'string' },
           summary: { type: 'string' },
           startLine: { type: 'integer' },
           endLine: { type: 'integer' },
         },
-        required: ['id', 'title', 'summary', 'startLine', 'endLine'],
+        required: ['title', 'summary', 'startLine', 'endLine'],
       },
     },
   },
@@ -51,7 +50,7 @@ Return JSON with:
 - language: ISO 639-1 code (e.g. "en", "de")
 - characters: array of every speaking character, each with id (snake_case, stable identifier) and name
 - lines: every dialogue line in order, each with character_id and the exact spoken text
-- scenes: only if the text has clear scene or act headings, otherwise leave it out. Each scene has id (snake_case), title (the heading), summary (one sentence in the language of the script), and startLine and endLine: the positions of its first and last line in "lines", counted from 0, both included
+- scenes: only if the text has clear scene or act headings, otherwise leave it out. Each scene has title (the heading), summary (one sentence in the language of the script), and startLine and endLine: the positions of its first and last line in "lines", counted from 0, both included
 
 Omit stage directions. Keep dialogue exactly as written.`;
 
@@ -75,11 +74,16 @@ function hasValidScenes({ scenes, lines }) {
     && scene.startLine >= 0 && scene.startLine <= scene.endLine && scene.endLine < lines.length);
 }
 
-/** Wrong scene bounds must not cost the user a parsed script. They only lose the scenes. */
-function dropInvalidScenes(script) {
-  if (!Array.isArray(script?.lines) || script.scenes === undefined || hasValidScenes(script)) return script;
+/**
+ * Gives each scene its id, because two acts can both have a "Scene 1". Wrong scene bounds
+ * must not cost the user a parsed script. They only lose the scenes.
+ */
+function repairScenes(script) {
+  if (!Array.isArray(script?.lines) || script.scenes === undefined) return script;
   const { scenes, ...rest } = script;
-  return rest;
+  if (!Array.isArray(scenes)) return rest;
+  const repaired = { ...rest, scenes: scenes.map((scene, i) => ({ ...scene, id: `scene_${i + 1}` })) };
+  return hasValidScenes(repaired) ? repaired : rest;
 }
 
 function validateScript(script) {
@@ -94,4 +98,4 @@ function validateScript(script) {
   return true;
 }
 
-export { SCRIPT_SCHEMA, INGEST_PROMPT, buildIngestParts, validateScript, dropInvalidScenes };
+export { SCRIPT_SCHEMA, INGEST_PROMPT, buildIngestParts, validateScript, repairScenes };

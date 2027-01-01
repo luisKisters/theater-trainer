@@ -1,6 +1,6 @@
 import { DEFAULTS, load, save } from './store.js';
 import { loadScripts, addScript, deleteScript, updateScript } from './scripts-store.js';
-import { validateScript, dropInvalidScenes } from './script-schema.js';
+import { validateScript, repairScenes } from './script-schema.js';
 import { buildRehearsal, rehearsalSetup, sceneLines } from './rehearsal-plan.js';
 import { fileToBase64 } from './script-processor.js';
 import { describeError } from './errors.js';
@@ -162,6 +162,9 @@ function showSetup(el, scriptId) {
       input.disabled = !speaking.has(input.value);
       if (input.disabled) input.checked = false;
     });
+    // Without a role to choose, the browser would not ask for one.
+    dialog.querySelector('#btn-setup-rehearse').disabled =
+      !dialog.querySelector('[name="role"]:enabled');
     dialog.querySelector('#setup-skip-options').hidden = form.elements.mode.value === 'full';
   }
   form.addEventListener('change', refresh);
@@ -204,6 +207,8 @@ function renderAdd(el) {
 
   const btn = el.querySelector('#btn-process');
   const statusEl = el.querySelector('#add-status');
+  const fields = el.querySelectorAll('.form-input');
+  const setBusy = (busy) => [btn, ...fields].forEach(field => { field.disabled = busy; });
 
   btn.addEventListener('click', async () => {
     const text = el.querySelector('#paste-input').value.trim();
@@ -219,7 +224,7 @@ function renderAdd(el) {
       return;
     }
 
-    btn.disabled = true;
+    setBusy(true);
     setStatus(statusEl, 'Processing script…', 'processing');
 
     try {
@@ -239,7 +244,7 @@ function renderAdd(el) {
         allFiles.map(async f => ({ mimeType: f.type, data: await fileToBase64(f) }))
       );
 
-      const result = dropInvalidScenes(await processor.process({ text, files }));
+      const result = repairScenes(await processor.process({ text, files }));
 
       if (!validateScript(result)) {
         throw new Error('No dialogue found. Check that the text or the photos contain roles and lines.');
@@ -251,12 +256,15 @@ function renderAdd(el) {
 
       setStatus(statusEl, 'Script added!', 'ok');
       setTimeout(() => {
-        location.hash = 'library';
         renderAdd(el); // an empty form for the next script
+        // The user can be in another view by now, and leaving a rehearsal ends it.
+        if (getView() === 'add') location.hash = 'library';
+        else if (getView() === 'library') navigate('library');
+        else showToast('Script added to the Library', 'ok');
       }, 600);
     } catch (err) {
       setStatus(statusEl, describeError(err), 'error');
-      btn.disabled = false;
+      setBusy(false);
     }
   });
 }

@@ -394,3 +394,24 @@ test('Back with the setup open leaves a usable page', async ({ page }) => {
   await page.click('[data-view="settings"]', { timeout: 3000 });
   await expect(page.locator('#view-settings')).toHaveClass(/active/);
 });
+
+test('a script that becomes ready during a rehearsal does not end it', async ({ page }) => {
+  await page.addInitScript(script => {
+    window.__TT_BACKENDS__ = {
+      scriptProcessor: { process: () => new Promise(resolve => { window.finishScript = () => resolve(script); }) },
+    };
+    localStorage.setItem('tt_state', JSON.stringify({ apiKey: 'test-key' }));
+  }, FIXTURE_SCRIPT);
+  await page.goto('/#add');
+  await page.fill('#paste-input', 'Alice: Hello');
+  await page.click('#btn-process');
+  await expect(page.locator('#paste-input')).toBeDisabled();
+
+  await page.click('.nav-tab[data-view="rehearse"]');
+  await page.evaluate(() => window.finishScript());
+  await expect(page.locator('.toast')).toContainText('Script added');
+  await expect(page.locator('#view-rehearse')).toHaveClass(/active/);
+
+  await page.click('.nav-tab[data-view="library"]');
+  await expect(page.locator('.script-card')).toContainText('Test Scene');
+});

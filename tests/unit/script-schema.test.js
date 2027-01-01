@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { buildIngestParts, validateScript, dropInvalidScenes } = await import('../../js/script-schema.js');
+const { buildIngestParts, validateScript, repairScenes } = await import('../../js/script-schema.js');
 const { fileToBase64, MockProcessor, FIXTURE_SCRIPT } = await import('../../js/script-processor.js');
 
 // --- buildIngestParts ---
@@ -172,13 +172,20 @@ test('validateScript rejects invalid scene bounds and duplicate ids', () => {
   }
 });
 
-test('dropInvalidScenes keeps the script and valid scenes', () => {
-  const good = withScenes([scene(0, 1)]);
-  assert.equal(dropInvalidScenes(good), good);
-  const repaired = dropInvalidScenes(withScenes([scene(0, 2)]));
-  assert.equal('scenes' in repaired, false);
+test('repairScenes keeps the script and valid scenes', () => {
+  assert.deepEqual(repairScenes(withScenes([scene(0, 1)])).scenes, [scene(0, 1, 'scene_1')]);
+  for (const scenes of [[scene(0, 2)], [null], 'none']) {
+    const repaired = repairScenes(withScenes(scenes));
+    assert.equal('scenes' in repaired, false);
+    assert.equal(validateScript(repaired), true);
+  }
+  assert.equal(repairScenes(null), null);
+});
+
+test('repairScenes keeps scenes with the same id, such as Scene 1 of two acts', () => {
+  const repaired = repairScenes(withScenes([scene(0, 0), scene(1, 1)]));
+  assert.equal(repaired.scenes.length, 2);
   assert.equal(validateScript(repaired), true);
-  assert.equal(dropInvalidScenes(null), null);
 });
 
 test('validateScript rejects lines that belong to no character', () => {
